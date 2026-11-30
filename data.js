@@ -7,7 +7,7 @@ const choices = {
   photoBody: ['自然な比率|natural body proportions','モデル体型|long-legged fashion model proportions','小柄|petite build','筋肉質|muscular build','ふくよか|full build'],
   build: ['スリム|slim build','標準|medium build','肥満（大きめの体格）|large-bodied with a high body-fat build'],
   artBody: ['写実寄り・8頭身|realistic eight-head proportions','漫画体型・6頭身|stylized six-head manga proportions','デフォルメ・4頭身|stylized four-head proportions','SD・2頭身|two-head-tall chibi proportions'],
-  wardrobe: ['学生の制服|school uniform','カジュアル|casual outfit','ビジネス|business attire','フォーマル|formal attire','スポーツ|sportswear','作業着|workwear','自由入力|custom attire'],
+  wardrobe: ['学生の制服|school uniform','カジュアル|casual outfit','ビジネス|business attire','フォーマル|formal attire','スポーツ|sportswear','作業着|workwear','和装|traditional Japanese clothing','ルームウェア|loungewear','職業の制服|work uniform','部活|school club attire','自由入力|custom attire'],
   season: ['春|spring clothes','夏|summer clothes','秋|autumn clothes','冬|winter clothes'],
   framing: ['全身|full-body framing','膝上|knees-up framing','腰上|waist-up framing','胸上|bust portrait','肩上|head-and-shoulders framing','顔アップ|face close-up','ドアップ|extreme facial close-up with the face filling the frame'],
   lineWidth: ['極細線|hairline-thin contours','細線|fine contours','中太線|medium-weight contours','太線|bold, thick contours','輪郭は太く、細部は細く|bold outer contours and fine interior lines'],
@@ -38,14 +38,14 @@ const choices = {
   expression: ['無表情|neutral expression','控えめな微笑み|subtle closed-mouth smile','歯を見せて笑う|open smile showing teeth','大笑い|laughing openly','照れ笑い|bashful smile','真剣|serious expression','困惑|puzzled expression','驚き|surprised expression','悲しげ|sad expression','不機嫌|slightly annoyed expression','怒り|angry expression'],
   blur: ['なし|crisp image without blur','弱い背景ぼけ|subtle background blur, face in sharp focus','強い背景ぼけ|strong background blur, face in sharp focus','前景ぼけ|soft foreground blur, subject in focus','動きぶれ|localized motion blur'],
   grime: ['清潔|clean and well kept','軽い着用感|slight signs of wear','汗|sweat','ほこり|dust','泥汚れ|mud stains','強い汚れ|heavy grime'],
-  skin: ['自然な質感|natural skin texture','毛穴|subtle visible pores','乾燥|dry skin texture','赤み|mild redness','日焼け|sun-tanned skin','そばかす|freckles','古い傷跡|faint healed scars','擦り傷|minor abrasions'],
+  skin: ['自然な質感|natural skin texture','毛穴|subtle visible pores','乾燥|dry skin texture','赤み|mild redness','日焼け|sun-tanned skin','そばかす|freckles','ニキビ|a few red acne pimples','ニキビ跡|acne scars with slight redness and shallow marks','ほくろ|a small mole','古い傷跡|faint healed scars','擦り傷|minor abrasions'],
   lenses: ['なし|natural eye color','ブラウン|brown contact lenses','グレー|gray contact lenses','ブルー|blue contact lenses','グリーン|green contact lenses','左右で異なる色|different-colored contact lenses in each eye'],
   lensEdge: ['細いフチ|subtle limbal ring','太いフチ|prominent limbal ring','フチなし|no visible limbal ring'],
   dye: ['自然な髪色|natural undyed hair','おしゃれ染め|dyed hair','ブリーチ|bleached hair','根元が伸びたブリーチ|bleached hair with grown-out roots','色落ち|faded hair dye','インナーカラー|contrasting inner hair color'],
   damage: ['控えめ|subtle','中程度|moderate','目立つ|pronounced'],
   face: ['輪郭|face shape','額|forehead','頬骨|cheekbones','顎|jawline','眉|eyebrows','目|eyes','まぶた|eyelids','鼻|nose','小鼻|nostrils','口角|corners of the mouth','唇|lips','耳|ears'],
   faceTrait: ['左側だけに特徴|a distinctive feature on the left side','右側だけに特徴|a distinctive feature on the right side','左右で少し異なる|slight natural asymmetry','丸みがある|rounded','細い|slender','幅広|wide','小さい|small'],
-  garment: ['トップス|top','羽織り|outerwear','ボトムス|bottoms','靴|shoes','バッグ|bag','小物|accessory','帽子|hat','眼鏡|eyeglasses','ピアス|earrings'],
+  garment: ['トップス|top','羽織り|outerwear','ボトムス|bottoms','靴|shoes','バッグ|bag','小物|accessory','帽子|hat','眼鏡|eyeglasses','ピアス|earrings','和装小物|traditional Japanese accessory'],
   material: ['綿|cotton','麻|linen','ウール|wool','ウール混|wool blend','デニム|denim','レザー|leather','シルク|silk','ナイロン|nylon','ポリエステル|polyester'],
   fit: ['ジャストサイズ|regular fit','ゆったり|relaxed fit','細身|slim fit','オーバーサイズ|oversized'],
   wear: ['新品に近い|like new','洗い込んだ|well washed','折りじわ|natural creases','色あせ|fading','ほつれ|fraying'],
@@ -111,8 +111,57 @@ choices.schoolPreset = [
 const itemVariants = {
   '帽子|hat': ['キャップ|baseball cap','ニット帽|knit beanie','バケットハット|bucket hat','ベレー帽|beret','麦わら帽子|straw hat','ハンチング|flat cap','中折れ帽|fedora'],
   '眼鏡|eyeglasses': ['丸眼鏡|wearing round eyeglasses','スクエア|wearing rectangular eyeglasses','ボストン|wearing boston-shaped eyeglasses','ウェリントン|wearing wellington eyeglasses','細いメタルフレーム|wearing thin metal-frame eyeglasses','太い黒縁|wearing thick black-rimmed eyeglasses','ハーフリム|wearing half-rim eyeglasses','縁なし|wearing rimless eyeglasses','サングラス|wearing sunglasses'],
+  '和装小物|traditional Japanese accessory': ['下駄|geta wooden sandals','草履|zori sandals','足袋|white tabi socks','帯：文庫結び|obi tied in a bunko bow','帯：お太鼓結び|obi tied in an otaiko drum knot','兵児帯|soft heko obi sash','かんざし|kanzashi hairpin','巾着|kinchaku drawstring bag'],
   'ピアス|earrings': ['小さなスタッド|small stud earrings','フープ|hoop earrings','揺れるドロップ|dangling drop earrings','両耳に複数|multiple piercings in both ears','片耳だけ|a piercing in one ear only','軟骨ピアス|cartilage piercing'],
 };
+// 顔パーツごとの特徴（共通の3項目＋パーツ別）
+const faceTraitCommon = ['左側だけに特徴|a distinctive feature on the left side','右側だけに特徴|a distinctive feature on the right side','左右で少し異なる|slight natural asymmetry'];
+const faceTraits = {
+  '輪郭|face shape': ['卵型|oval','丸顔|round','面長|long','ベース型（エラ張り）|square with a prominent jaw angle','逆三角形|inverted triangle (heart-shaped)'],
+  '額|forehead': ['広い|broad','狭い|narrow','丸みがある|rounded'],
+  '頬骨|cheekbones': ['高い|high','目立たない|subtle'],
+  '顎|jawline': ['尖った|pointed chin','丸い|rounded','角ばった|angular','割れ顎|cleft chin','小さい|small chin'],
+  '眉|eyebrows': ['太い|thick','細い|thin','平行眉|straight','アーチ眉|arched','下がり眉|downturned','上がり眉|upturned','薄い|sparse'],
+  '目|eyes': ['大きい|large','細い|narrow','つり目|upturned outer corners','たれ目|downturned outer corners','丸い|round','アーモンド形|almond-shaped','離れ目|wide-set'],
+  'まぶた|eyelids': ['一重|monolid','奥二重|hooded double eyelid','二重|double eyelid','腫れぼったい|puffy'],
+  '鼻|nose': ['高い|high-bridged','低い|low-bridged','鷲鼻|aquiline','団子鼻|bulbous tip','小さい|small','細い|narrow'],
+  '小鼻|nostrils': ['小さい|small','張っている|flared'],
+  '口角|corners of the mouth': ['上がっている|upturned','下がっている|downturned'],
+  '唇|lips': ['厚い|full','薄い|thin','上唇がふっくら|full upper lip','小さい口|small mouth','大きい口|wide mouth'],
+  '耳|ears': ['大きい|large','小さい|small','立ち耳|protruding','福耳|large earlobes'],
+};
+// 衣装カテゴリごとのスタイル（[グループ名, [選択肢]]）
+const wardrobeStyles = {
+  'カジュアル|casual outfit': [['',['Tシャツ＋デニム|T-shirt and jeans','パーカー|casual hoodie outfit','シャツ＋チノパン|button-up shirt and chinos','ワンピース|casual one-piece dress','ニット＋スカート|knit sweater and skirt','ストリート系|streetwear outfit with oversized layers','古着風|vintage thrift-store outfit']]],
+  'ビジネス|business attire': [['',['紺のスーツ|navy business suit','グレーのスーツ|gray business suit','ジャケット＋スラックス|blazer with slacks','ブラウス＋タイトスカート|blouse with a pencil skirt','オフィスカジュアル|business-casual office outfit']]],
+  'フォーマル|formal attire': [['',['タキシード|tuxedo','イブニングドレス|evening gown','着物（訪問着）|formal houmongi kimono','袴|formal hakama']]],
+  'スポーツ|sportswear': [['',['ジャージ|track suit','ランニングウェア|running wear','野球のユニフォーム|baseball uniform','サッカーのユニフォーム|soccer uniform','バスケのユニフォーム|basketball uniform','柔道着|judo gi','剣道着|kendo uniform with hakama']]],
+  '作業着|workwear': [['',['つなぎ|work coveralls','エプロン|work apron over plain clothes','白衣|white lab coat','調理服|white cook\'s uniform','作業ジャンパー|work jacket and work pants']]],
+  '和装|traditional Japanese clothing': [
+    ['夏',['浴衣（朝顔柄）|yukata with a morning glory pattern','浴衣（金魚柄）|yukata with a goldfish pattern','浴衣（花火柄）|yukata with a fireworks pattern','甚平|jinbei','夏着物（絽・紗）|sheer summer kimono of ro or sha silk']],
+    ['普段着',['小紋|komon kimono with an all-over small pattern','紬|tsumugi pongee kimono','木綿着物|cotton kimono','大正ロマン風（着物＋ブーツ）|Taisho-romantic style kimono with lace-up boots']],
+    ['礼装',['振袖|furisode kimono with long flowing sleeves','訪問着|houmongi formal kimono','留袖|tomesode formal kimono','紋付袴（男性）|men\'s crested montsuki kimono with hakama','白無垢|shiromuku white bridal kimono','色打掛|colorful iro-uchikake bridal robe']],
+    ['袴',['女性の袴（卒業式風）|women\'s hakama over a kimono in graduation-ceremony style','剣道・弓道の袴|martial-arts hakama for kendo or kyudo']],
+    ['作業・職人',['作務衣|samue work clothes','法被|happi festival coat','割烹着|white kappogi apron over a kimono','羽織＋股引（職人風）|craftsman\'s haori with momohiki trousers']],
+    ['防寒・羽織もの',['羽織|kimono with a haori jacket','道行コート|kimono with a michiyuki coat','半纏|hanten padded jacket','冬の着物＋ショール|winter kimono with a shawl']],
+  ],
+  'ルームウェア|loungewear': [
+    ['パジャマ',['前開きのシャツ型|button-front pajamas','ワンピース型（ネグリジェ）|nightgown','半袖・短パン|short-sleeve pajama top and shorts','着ぐるみパジャマ|animal onesie pajamas with a hood']],
+    ['スウェット・ジャージ',['スウェット上下|matching sweatshirt and sweatpants','ジャージ上下（家着）|matching track jacket and pants worn at home','パーカー＋ショートパンツ|hoodie and shorts']],
+    ['リラックス着',['もこもこルームウェア|fluffy fleece loungewear set','ゆるいTシャツ＋レギンス|loose T-shirt and leggings','カーディガンを羽織る|loungewear with a cardigan draped over','甚平（夏）|jinbei for summer','半纏・どてら（冬）|padded hanten or dotera for winter']],
+    ['寝起き・お風呂上がり',['バスローブ|bathrobe','タオルを首にかけたTシャツ姿|T-shirt with a towel around the neck']],
+  ],
+  '職業の制服|work uniform': [
+    ['公共・安全',['警察官|police officer uniform','交番の巡査（夏服）|short-sleeve summer police uniform','消防士（防火服）|firefighter turnout gear','救急隊員|paramedic uniform','自衛官（迷彩服）|camouflage military fatigues','警備員|security guard uniform']],
+    ['医療・福祉',['看護師（スクラブ）|nurse scrubs','看護師（白衣）|white nurse uniform','医師（白衣＋聴診器）|doctor\'s white coat with a stethoscope','薬剤師|pharmacist\'s white coat','介護士（ポロシャツ）|caregiver polo shirt uniform','歯科衛生士|dental hygienist uniform']],
+    ['交通',['駅員|railway station staff uniform','電車の運転士|train driver uniform','バス運転手|bus driver uniform','パイロット|airline pilot uniform','客室乗務員|flight attendant uniform','タクシー運転手|taxi driver uniform']],
+    ['飲食・接客',['カフェ店員（エプロン）|café staff uniform with an apron','ファミレス店員|family-restaurant server uniform','コンビニ店員|convenience store clerk uniform','バーテンダー|bartender\'s vest and bow tie','ホテルのフロント係|hotel front desk uniform','ベルボーイ|bellhop uniform']],
+    ['専門職',['シェフ（コック帽）|chef\'s whites with a tall toque','パティシエ|pastry chef uniform','寿司職人|sushi chef\'s white coat and headband','美容師|hair stylist\'s black apron outfit','保育士（エプロン）|nursery teacher\'s apron outfit','宅配ドライバー|delivery driver uniform']],
+    ['学校・宗教・伝統',['教師（ジャージ）|teacher in a track suit','教師（スーツ）|teacher in a suit','巫女|shrine maiden attire with a white kimono top and red hakama','神主|Shinto priest robes','僧侶|Buddhist monk robes','旅館の仲居（和装）|ryokan attendant\'s kimono']],
+  ],
+  '部活|school club attire': [['',['吹奏楽部|school brass band uniform','美術部（エプロン）|art club apron over the school uniform','運動部のジャージ|school sports team track suit']]],
+};
+const styleList = category => (wardrobeStyles[category] || []).flatMap(([,items]) => items);
 // Midjourneyのモデル（--v / --niji）
 choices.midVersion = ['V8.2（最新・既定）|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
 const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';

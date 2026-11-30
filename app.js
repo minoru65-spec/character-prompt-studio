@@ -30,7 +30,7 @@ const midNumbers = [
   ['weird','意外性',3000,0],
   ['seed','シード',4294967295,0],
 ];
-for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw','midVersion']) fields.add(key);
+for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw','midVersion','wardrobeStyle']) fields.add(key);
 for (const [flag] of midNumbers) {
   fields.add(`mid-${flag}`);
   fields.add(`value-${flag}`);
@@ -121,8 +121,10 @@ function listRows(id, rows, draw) {
 }
 function renderRows() {
   listRows('faces',state.faces,(grid,row) => {
-    field(grid,row,'part','パーツ',fixedOptions(choices.face));
-    field(grid,row,'trait','特徴候補',fixedOptions(choices.faceTrait));
+    field(grid,row,'part','パーツ',fixedOptions(choices.face),{refresh:true});
+    const traits = faceTraits[row.part] ? [...faceTraitCommon,...faceTraits[row.part]] : [...choices.faceTrait];
+    if (row.trait && !traits.includes(row.trait)) traits.push(row.trait);
+    field(grid,row,'trait','特徴候補',fixedOptions(traits));
     field(grid,row,'text','具体的な特徴',null,{wide:true,placeholder:'例：左眉尻に小さな切れ目 / a small notch in the left eyebrow'});
     field(grid,row,'pin','人物の特徴として優先する',null,{check:true});
   });
@@ -206,6 +208,20 @@ function render() {
 
   const wardrobe = $('wardrobe');
   select(wardrobe,'wardrobe','服装カテゴリ','wardrobe',{refresh:true});
+  if (wardrobeStyles[state.wardrobe]) {
+    const control = field(wardrobe,state,'wardrobeStyle','スタイル',fixedOptions(styleList(state.wardrobe)));
+    const groups = wardrobeStyles[state.wardrobe];
+    if (groups.some(([name]) => name)) {
+      const current = control.value;
+      control.replaceChildren(new Option('指定なし',''), ...groups.map(([name,items]) => {
+        const group = document.createElement('optgroup');
+        group.label = name;
+        group.append(...items.map(item => new Option(item.split('|')[0], item)));
+        return group;
+      }));
+      control.value = current;
+    }
+  }
   select(wardrobe,'season','季節');
   if (state.wardrobe === choices.wardrobe[0]) {
     select(wardrobe,'schoolPreset','コトワザ学園の制服','schoolPreset',{refresh:true});
@@ -319,7 +335,8 @@ function build(s) {
   ];
   const clothes = [
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? value(s.schoolPreset) :
-      s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) : value(s.wardrobe),
+      s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) :
+      styleList(s.wardrobe).includes(s.wardrobeStyle) ? value(s.wardrobeStyle) : value(s.wardrobe),
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? '' : value(s.season),
     s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
     s.wardrobeNote,
