@@ -1,18 +1,11 @@
 const $ = id => document.getElementById(id);
-const storageKey = 'character-studio-v1';
 const defaults = () => ({
   mode:'photo', purpose:choices.purpose[0], age:choices.age[2], platform:'gpt', language:'ja',
   photoStyle:choices.photoStyle[0], artStyle:choices.artStyle[0],
   faces:[], items:[], overrides:{}, negativeText:{photo:'', art:''},
 });
-function readStorage() {
-  try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
-  catch { return {}; }
-}
 function normalize(value) {
-  if (!value || typeof value !== 'object' || !['photo','art'].includes(value.mode)) {
-    throw new Error('人物設定ファイルを選択してください。');
-  }
+  if (!value || typeof value !== 'object' || !['photo','art'].includes(value.mode)) return defaults();
   const result = defaults();
   for (const [key, item] of Object.entries(value)) {
     if (!Object.hasOwn(result, key) && !fields.has(key)) continue;
@@ -37,22 +30,14 @@ const midNumbers = [
   ['weird','意外性',3000,0],
   ['seed','シード',4294967295,0],
 ];
-for (const key of ['finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw']) fields.add(key);
+for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw']) fields.add(key);
 for (const [flag] of midNumbers) {
   fields.add(`mid-${flag}`);
   fields.add(`value-${flag}`);
 }
 const cameraOptions = key => choices[key].map(([label], index) => [String(index + 1), label]);
-const saved = readStorage();
 let state = defaults();
-try { if (saved.draft) state = normalize(saved.draft); } catch {}
-let favorites = Array.isArray(saved.favorites) ? saved.favorites.filter(f => f && typeof f.name === 'string') : [];
 let isEdited = false;
-
-function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify({draft:state,favorites})); return true; }
-  catch { $('status').textContent = 'ブラウザーに保存できませんでした。JSON出力で設定を保存できます。'; return false; }
-}
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -217,7 +202,11 @@ function render() {
   const wardrobe = $('wardrobe');
   select(wardrobe,'wardrobe','服装カテゴリ','wardrobe',{refresh:true});
   select(wardrobe,'season','季節');
-  if (state.wardrobe === choices.wardrobe[0]) select(wardrobe,'uniform','制服の種類');
+  if (state.wardrobe === choices.wardrobe[0]) {
+    select(wardrobe,'schoolPreset','コトワザ学園の制服','schoolPreset',{refresh:true});
+    if (!state.schoolPreset) select(wardrobe,'uniform','制服の種類');
+    field(wardrobe,state,'schoolBag','通学かばん（紺のバッグかリュック・チャーム付き）',null,{check:true});
+  }
   field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
 
   const finish = $('finish');
@@ -251,8 +240,9 @@ function render() {
   }
   field(finish,state,'shotNote','構図・表情差分などの補足',null,{wide:true});
 
-  field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney']],{required:true,refresh:true});
-  if (state.platform === 'gpt') field($('format'),state,'language','出力言語',[['ja','日本語'],['en','English']],{required:true});
+  field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney'],['hf','Higgsfield']],{required:true,refresh:true});
+  if (state.platform === 'hf') {}
+  else if (state.platform === 'gpt') field($('format'),state,'language','出力言語',[['ja','日本語'],['en','English']],{required:true});
   else {
     const settings = $('format');
     const enabled = state.midEnabled !== false;
@@ -278,7 +268,7 @@ function render() {
 }
 
 function build(s) {
-  const en = s.platform === 'mid' || s.language === 'en';
+  const en = s.platform === 'mid' || s.platform === 'hf' || s.language === 'en';
   const value = raw => {
     if (!raw) return '';
     const option = String(raw).split('|');
@@ -320,8 +310,11 @@ function build(s) {
     describe(pair('髪','hair'),join([value(s.hairstyle),value(s.bangs),value(s.dye),value(s.hairColor),s.hairNote])),
   ];
   const clothes = [
-    s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) : value(s.wardrobe),
-    value(s.season),s.wardrobeNote,
+    s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? value(s.schoolPreset) :
+      s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) : value(s.wardrobe),
+    s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? '' : value(s.season),
+    s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
+    s.wardrobeNote,
     ...s.items.map(row => {
       const item = join([row.name,value(row.color),value(row.material),value(row.pattern),value(row.fit),value(row.wear)]);
       return row.slot ? describe(value(row.slot),item) || value(row.slot) : item;
@@ -396,11 +389,15 @@ function build(s) {
   }
   const exclusions = rules.map(([,rule]) => {
     if (!en) return rule[0];
-    return rule[2] ? `Exclude ${rule[1]}.` : `Use ${rule[1]}.`;
+    return rule[2] ? `exclude ${rule[1]}` : `use ${rule[1]}`;
   });
-  if (detailedArt) exclusions.push(pair('実写写真の質感・カメラで撮影したような描写','Avoid photographic rendering.'));
-  if (custom) exclusions.push(en ? `Avoid: ${custom}` : custom);
+  if (detailedArt) exclusions.push(pair('実写写真の質感・カメラで撮影したような描写','avoid photographic rendering'));
+  if (custom) exclusions.push(en ? `avoid ${custom}` : custom);
   if (exclusions.length) lines.push(describe(pair('避けたい表現','Constraints'),join(exclusions)));
+  if (s.platform === 'hf') {
+    warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
+    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings};
+  }
   return {prompt:lines.join('\n'),warnings};
 }
 
@@ -443,21 +440,13 @@ function update() {
   const {prompt,warnings} = build(state);
   if (!isEdited) $('result').value = prompt;
   showWarnings(warnings);
-  persist();
-}
-function refreshFavorites(index) {
-  $('favorites').replaceChildren(new Option(favorites.length ? 'お気に入りを選択' : 'お気に入りなし',''));
-  favorites.forEach((favorite,i) => $('favorites').add(new Option(favorite.name,i)));
-  if (index !== undefined) $('favorites').value = index;
-  const selected = $('favorites').value !== '';
-  $('load').disabled = !selected;
-  $('remove').disabled = !selected;
+  if (!quiet) setDirty(true);
 }
 function loadSettings(value) {
   state = normalize(value);
   isEdited = false;
   render();
-  update();
+  quiet = true; update(); quiet = false;
 }
 
 $('settings').addEventListener('submit',event => event.preventDefault());
@@ -480,7 +469,9 @@ $('result').oninput = () => {
 $('regenerate').onclick = () => {
   isEdited = false;
   $('status').textContent = '設定から再生成しました。';
-  update();
+  const wasDirty = roster.dirty;
+  quiet = true; update(); quiet = false;
+  setDirty(wasDirty);
 };
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('result').value); }
@@ -493,42 +484,253 @@ $('copy').onclick = async () => {
   }
   $('status').textContent = 'プロンプトをコピーしました。';
 };
-$('save').onclick = () => {
-  const name = $('favorite-name').value.trim() || `キャラクター ${favorites.length + 1}`;
-  favorites.push({name,settings:structuredClone(state)});
-  refreshFavorites(favorites.length - 1);
-  if (persist()) $('status').textContent = 'ブラウザーのお気に入りに保存しました。';
-};
-$('favorites').onchange = () => refreshFavorites($('favorites').value);
-$('load').onclick = () => {
-  try {
-    loadSettings(favorites[Number($('favorites').value)].settings);
-    $('status').textContent = 'お気に入りを開きました。';
-  } catch { $('status').textContent = '設定を読み込めませんでした。'; }
-};
-$('remove').onclick = () => {
-  favorites.splice(Number($('favorites').value),1);
-  refreshFavorites();
-  if (persist()) $('status').textContent = 'お気に入りを削除しました。';
-};
-$('export').onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
-  const anchor = node('a');
-  anchor.href = url;
-  anchor.download = 'character-settings.json';
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url),1000);
-};
-$('import').onchange = async () => {
-  const file = $('import').files[0];
-  if (!file) return;
-  try {
-    loadSettings(JSON.parse(await file.text()));
-    $('status').textContent = '設定ファイルを読み込みました。';
-  } catch { $('status').textContent = '設定ファイルを読み込めませんでした。'; }
-  finally { $('import').value = ''; }
-};
 
+
+// ---------- キャラ名簿（クラウド保存） ----------
+let quiet = false;
+const roster = {db:null, list:[], currentId:null, meta:{}, dirty:false, armedDelete:false, pendingOpen:null, saving:false};
+const blankMeta = () => ({name:'',group:'',sex:'',number:'',file:'',note:''});
+roster.meta = blankMeta();
+const sexLabel = sex => sex === 'G' ? '女子' : sex === 'B' ? '男子' : '';
+function showCardName() {
+  const el = document.getElementById('card-name');
+  if (el) el.textContent = roster.meta.name ? `— ${roster.meta.name}` : '';
+}
+function setDirty(flag) {
+  roster.dirty = flag;
+  showCardName();
+  $('dirty').textContent = flag ? '未保存の変更あり' : '';
+}
+function tagOf(c) {
+  return [c.group ? `${c.group}班` : '', `${sexLabel(c.sex)}${c.number || ''}`].filter(Boolean).join(' ') || '—';
+}
+function parseFile(name) {
+  const m = /^([A-Za-z])_([BG])(\d+)[ _](.+?)(?:\.[A-Za-z0-9]+)?$/.exec((name || '').split(/[\\/]/).pop().replace(/"/g,''));
+  return m ? {group:m[1].toUpperCase(), sex:m[2], number:m[3], name:m[4].replace(/_/g,' ').trim()} : null;
+}
+function renderMeta() {
+  const meta = $('meta');
+  meta.replaceChildren();
+  const m = roster.meta;
+  const mark = () => setDirty(true);
+  const add = (key,label,options,config={}) => {
+    const control = field(meta,m,key,label,options,config);
+    control.addEventListener(options ? 'change' : 'input', mark);
+    return control;
+  };
+  add('name','名前',null,{placeholder:'例：黒川 澪'});
+  const file = add('file','キャラシートのファイル名',null,{placeholder:'例：F_G15_黒川_澪.png'});
+  file.addEventListener('change', () => {
+    const parsed = parseFile(file.value.trim());
+    if (!parsed) return;
+    for (const key of ['group','sex','number','name']) if (!m[key]) m[key] = parsed[key];
+    renderMeta();
+  });
+  add('group','班',['A','B','C','D','E','F'].map(g => [g,`${g}班`]));
+  add('sex','性別',[['G','女子'],['B','男子']]);
+  add('number','番号',null,{placeholder:'例：15'});
+  add('note','メモ',null,{wide:true,placeholder:'例：明るいムードメーカー。ずっこけ役が得意'});
+}
+function filtered() {
+  const g = $('filter-group').value, sx = $('filter-sex').value, q = $('filter-text').value.trim().toLowerCase();
+  return roster.list.filter(c => (!g || c.group === g) && (!sx || c.sex === sx) &&
+    (!q || `${c.name || ''} ${c.note || ''} ${c.file || ''}`.toLowerCase().includes(q)));
+}
+function sortKey(c) {
+  return `${c.group || 'Z'}_${c.sex === 'G' ? 1 : c.sex === 'B' ? 0 : 2}_${String(c.number || '').padStart(4,'0')}_${c.name || ''}`;
+}
+function renderRoster() {
+  const groups = [...new Set(roster.list.map(c => c.group).filter(Boolean))].sort();
+  const gSel = $('filter-group'), keep = gSel.value;
+  gSel.replaceChildren(new Option('すべて',''), ...groups.map(g => new Option(`${g}班`, g)));
+  gSel.value = groups.includes(keep) ? keep : '';
+  const list = $('roster');
+  list.replaceChildren();
+  const rows = filtered().sort((a,b) => sortKey(a).localeCompare(sortKey(b),'ja'));
+  if (!rows.length) {
+    list.append(node('li', roster.list.length ? '条件に合う人物がいません。' : 'まだ人物がいません。「＋ 新しい人物」から登録できます。', 'roster-empty'));
+  }
+  for (const c of rows) {
+    const li = node('li');
+    const btn = node('button');
+    btn.type = 'button';
+    btn.setAttribute('aria-current', String(c.id === roster.currentId));
+    btn.append(node('span', tagOf(c), 'tag'), node('span', c.name || '（名前なし）'));
+    btn.onclick = () => openCharacter(c.id);
+    li.append(btn);
+    list.append(li);
+  }
+  $('dup-char').disabled = !roster.currentId;
+  $('del-char').disabled = !roster.currentId || !roster.db;
+}
+function openCharacter(id) {
+  if (roster.dirty && roster.pendingOpen !== id) {
+    roster.pendingOpen = id;
+    $('status').textContent = '未保存の変更があります。もう一度クリックすると、変更を破棄して開きます。';
+    return;
+  }
+  roster.pendingOpen = null;
+  const c = roster.list.find(item => item.id === id);
+  if (!c) return;
+  roster.currentId = id;
+  roster.meta = {...blankMeta(), ...Object.fromEntries(Object.keys(blankMeta()).map(k => [k, typeof c[k] === 'string' ? c[k] : '']))};
+  renderMeta();
+  loadSettings(c.settings);
+  setDirty(false);
+  disarmDelete();
+  renderRoster();
+  $('card-panel').open = true;
+  $('status').textContent = `${c.name || '人物'}を開きました。`;
+}
+function startNew(copy) {
+  if (roster.dirty && !copy && roster.pendingOpen !== '__new') {
+    roster.pendingOpen = '__new';
+    $('status').textContent = '未保存の変更があります。もう一度クリックすると、変更を破棄して新しい人物を作ります。';
+    return;
+  }
+  roster.pendingOpen = null;
+  roster.currentId = null;
+  if (copy) {
+    roster.meta = {...roster.meta, name: roster.meta.name ? `${roster.meta.name}（コピー）` : '', file:'', number:''};
+  } else {
+    roster.meta = blankMeta();
+    loadSettings(defaults());
+  }
+  renderMeta();
+  setDirty(true);
+  disarmDelete();
+  renderRoster();
+  $('card-panel').open = true;
+  $('status').textContent = copy ? '複製しました。名前や番号を直して「名簿に保存」を押してください。' : '新しい人物です。入力して「名簿に保存」を押してください。';
+}
+function makeId() {
+  const m = roster.meta;
+  const base = m.group && m.sex && /^\d+$/.test(m.number) ? `${m.group}_${m.sex}${m.number.padStart(2,'0')}` : '';
+  if (base && !roster.list.some(c => c.id === base)) return base;
+  return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+}
+async function saveCharacter() {
+  if (!roster.db) { $('status').textContent = '名簿に接続できないため保存できません。'; return; }
+  if (roster.saving) return;
+  if (!roster.meta.name.trim()) { $('status').textContent = '名前を入れてから保存してください。'; return; }
+  roster.saving = true;
+  $('save-char').disabled = true;
+  const id = roster.currentId || makeId();
+  const body = {...roster.meta, settings: JSON.parse(JSON.stringify(state)), updatedAt: new Date().toISOString()};
+  try {
+    await roster.db.collection('characters').doc(id).set(body);
+    roster.currentId = id;
+    setDirty(false);
+    $('status').textContent = `${roster.meta.name}を名簿に保存しました。`;
+  } catch (e) {
+    $('status').textContent = e?.code === 'quota_exceeded' ? '名簿の保存容量がいっぱいです。不要な人物を削除してください。'
+      : e?.code === 'invalid_argument' ? 'このページでは名簿を書き換える権限がありません。' : '保存できませんでした。少し待ってからもう一度お試しください。';
+  } finally {
+    roster.saving = false;
+    $('save-char').disabled = false;
+    renderRoster();
+  }
+}
+function disarmDelete() {
+  roster.armedDelete = false;
+  $('del-char').dataset.armed = 'false';
+  $('del-char').textContent = '削除';
+}
+async function deleteCharacter() {
+  if (!roster.db || !roster.currentId) return;
+  if (!roster.armedDelete) {
+    roster.armedDelete = true;
+    $('del-char').dataset.armed = 'true';
+    $('del-char').textContent = 'もう一度押すと削除';
+    return;
+  }
+  const name = roster.meta.name;
+  try {
+    await roster.db.collection('characters').doc(roster.currentId).delete();
+    roster.currentId = null;
+    roster.meta = blankMeta();
+    renderMeta();
+    loadSettings(defaults());
+    setDirty(false);
+    $('status').textContent = `${name || '人物'}を名簿から削除しました。`;
+  } catch { $('status').textContent = '削除できませんでした。'; }
+  disarmDelete();
+  renderRoster();
+}
+$('new-char').onclick = () => startNew(false);
+$('dup-char').onclick = () => startNew(true);
+$('del-char').onclick = deleteCharacter;
+$('save-char').onclick = saveCharacter;
+for (const id of ['filter-group','filter-sex']) $(id).onchange = renderRoster;
+$('filter-text').oninput = renderRoster;
+
+(async () => {
+  const use = window.claude && window.claude.use;
+  const db = use ? await window.claude.use('db') : null;
+  if (!db) { $('roster-state').textContent = '名簿に接続できません（保存は使えません）'; renderRoster(); return; }
+  roster.db = db;
+  const timer = setTimeout(() => { $('roster-state').textContent = '名簿にまだ接続できません…'; }, 10000);
+  db.collection('characters').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    roster.list = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    $('roster-state').textContent = `${roster.list.length}人`;
+    renderRoster();
+  }, () => {
+    clearTimeout(timer);
+    $('roster-state').textContent = '名簿を読み込めませんでした';
+  });
+})();
+
+// ---------- Claudeで仕上げ ----------
+let sample = null, polishCtrl = null;
+const platformNames = {gpt:'ChatGPT image generation (GPT Image)', mid:'Midjourney', hf:'Higgsfield (image and video models such as Soul and Seedance)'};
+(async () => {
+  if (!(window.claude && window.claude.use)) return;
+  sample = await window.claude.use('sample');
+  if (sample) $('polish-box').hidden = false;
+})();
+$('polish').onclick = async () => {
+  if (!sample) return;
+  const draft = $('result').value.trim();
+  if (!draft) { $('status').textContent = 'プロンプトが空です。'; return; }
+  const p = state.platform;
+  const lang = p === 'gpt' && state.language === 'ja' ? 'Japanese' : 'English';
+  const extra = $('polish-note').value.trim();
+  const instructions = [
+    `You refine image-generation prompts for ${platformNames[p] || platformNames.gpt}.`,
+    `Rewrite the draft below into one polished, natural prompt written in ${lang}.`,
+    'Keep every specified detail: the person, face, skin, hair, clothes, items, framing, camera, lighting, finish and constraints. Do not invent new attributes for the person. Remove repetition and the "label:" style, and order it from subject to composition to finish.',
+    p === 'mid' ? 'Keep the final Midjourney parameter line (--ar, --no, --stylize and so on) exactly as given, as the last line.' : '',
+    p === 'hf' ? 'Write it as one flowing paragraph and end with the aspect ratio, for example "Aspect ratio: 9:16."' : '',
+    p === 'gpt' ? 'Put the things to avoid in a short final sentence.' : '',
+    extra ? `Extra request from the user (apply it unless it contradicts the details): ${extra}` : '',
+    'Output only the finished prompt, with no explanation, heading or quotation marks.',
+    '', 'Draft:', draft,
+  ].filter(line => line !== null).join('\n');
+  polishCtrl = new AbortController();
+  $('polish').disabled = true;
+  $('polish-stop').hidden = false;
+  $('status').textContent = 'Claudeが仕上げています…';
+  const before = $('result').value;
+  try {
+    const result = await sample(instructions, {signal: polishCtrl.signal, cache:false, onText: ({text}) => { $('result').value = text; }});
+    $('result').value = (result.text || '').trim() || before;
+    isEdited = true;
+    showWarnings(build(state).warnings);
+    $('status').textContent = '仕上げました。「設定から再生成」で元のプロンプトに戻せます。';
+  } catch (e) {
+    if (e?.code === 'not_granted') { $('polish-box').hidden = true; $('result').value = before; }
+    else if (polishCtrl.signal.aborted) { isEdited = true; $('status').textContent = '途中で止めました。'; }
+    else { $('result').value = before; $('status').textContent = e?.code === 'rate_limited' ? '少し時間をおいてからもう一度お試しください。' : '仕上げに失敗しました。'; }
+  } finally {
+    $('polish').disabled = false;
+    $('polish-stop').hidden = true;
+    polishCtrl = null;
+  }
+};
+$('polish-stop').onclick = () => polishCtrl && polishCtrl.abort();
+
+renderMeta();
 render();
-refreshFavorites();
-update();
+quiet = true; update(); quiet = false;
+setDirty(false);

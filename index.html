@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="実写・イラストのキャラクタープロンプトを作成。MidjourneyとGPTに対応。">
+<meta name="description" content="キャラ名簿と画像生成プロンプト。GPT・Midjourney・Higgsfieldに対応。">
 <title>キャラクタージェネレータ</title>
 <link rel="stylesheet" href="style.css">
 <script src="data.js" defer></script>
@@ -14,10 +14,15 @@
 <main class="shell">
   <div class="intro">
     <h1>キャラクタージェネレータ</h1>
-    <p>人物の設定から、実写・イラストの画像生成プロンプトを作成。</p>
+    <p>キャラ名簿に人物を保存し、GPT・Midjourney・Higgsfield向けの画像生成プロンプトを作成。</p>
   </div>
   <div class="layout">
     <form id="settings">
+      <details class="panel" id="card-panel">
+        <summary>人物カード <small id="card-name"></small> <span id="dirty"></span></summary>
+        <div id="meta" class="grid"></div>
+        <div class="actions"><button type="button" id="save-char" class="primary">名簿に保存</button></div>
+      </details>
       <fieldset class="mode panel">
         <legend>描画タイプ</legend>
         <label><input type="radio" name="mode" value="photo" checked> 実写</label>
@@ -28,6 +33,16 @@
       <details class="panel" open><summary>衣装とアイテム</summary><div id="wardrobe" class="grid"></div><div id="items"></div><button type="button" id="add-item">＋ アイテムを追加</button></details>
       <details class="panel"><summary>構図・質感・仕上げ</summary><div id="finish" class="grid"></div></details>
       <details class="panel" open><summary>避けたい表現</summary><div id="negative" class="checks"></div><div id="negative-text"></div></details>
+      <details class="panel" id="roster-panel">
+        <summary>キャラ名簿 <small id="roster-state">名簿に接続中…</small></summary>
+        <div class="roster-tools">
+          <label>班<select id="filter-group"><option value="">すべて</option></select></label>
+          <label>性別<select id="filter-sex"><option value="">すべて</option><option value="G">女子</option><option value="B">男子</option></select></label>
+          <label>検索<input id="filter-text" placeholder="名前・メモ"></label>
+        </div>
+        <ul id="roster" class="roster-list" aria-label="キャラ一覧"></ul>
+        <div class="actions"><button type="button" id="new-char">＋ 新しい人物</button><button type="button" id="dup-char">複製</button><button type="button" id="del-char" class="danger">削除</button></div>
+      </details>
     </form>
     <aside class="panel output">
       <h2>プロンプト</h2>
@@ -38,11 +53,10 @@
         <button id="copy" type="button" class="primary">コピー</button>
         <button id="regenerate" type="button">設定から再生成</button>
       </div>
-      <div class="save">
-        <h3>お気に入りと設定ファイル</h3>
-        <label>保存名<input id="favorite-name" placeholder="例：秋の制服"></label>
-        <div class="actions"><button id="save" type="button">お気に入りに保存</button><button id="export" type="button">JSON出力</button><label class="file-button">JSON読込<input id="import" type="file" accept=".json,application/json"></label></div>
-        <div class="actions"><select id="favorites" aria-label="お気に入り"></select><button id="load" type="button">開く</button><button id="remove" type="button">削除</button></div>
+      <div class="polish" id="polish-box" hidden>
+        <h3>Claudeで仕上げ</h3>
+        <label>追加の指示（任意）<input id="polish-note" placeholder="例：もう少し短く / 映画のワンシーン風に"></label>
+        <div class="actions"><button id="polish" type="button" class="primary">Claudeで仕上げる</button><button id="polish-stop" type="button" hidden>止める</button></div>
       </div>
       <p id="status" aria-live="polite"></p>
     </aside>

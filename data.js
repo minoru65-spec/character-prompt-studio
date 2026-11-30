@@ -54,7 +54,7 @@ const choices = {
   uniform: ['ブレザー|blazer school uniform','セーラー服|sailor-style school uniform','学ラン|stand-collar school uniform','夏の半袖制服|short-sleeve summer school uniform'],
   mood: ['柔らかな窓光|soft window light','曇り空の拡散光|overcast diffuse light','夕方の逆光|late-afternoon backlight','蛍光灯|fluorescent indoor light'],
   gesture: ['振り向く途中|caught mid-turn','視線だけ先に向ける|eyes shift before the head turns','口を開きかける|lips just parting to speak','一息ついて目を伏せる|gaze lowered while pausing for a breath'],
-  ratio: ['縦 2:3|2:3','横 3:2|3:2','正方形 1:1|1:1','横長 16:9|16:9'],
+  ratio: ['縦 9:16|9:16','縦 2:3|2:3','横 3:2|3:2','正方形 1:1|1:1','横長 16:9|16:9'],
   resolution: ['4K|4K','8K|8K'],
   finishEffect: ['スーパークリア|ultra-clear rendering, crisp edges and finely resolved detail','4色版ズレ|four-color CMYK print with visibly offset ink plates','ダブルトーン|two-ink duotone treatment with one ink for shadows and the other for highlights','ローキー|low-key lighting with deep shadows and restrained highlights','ハイコントラスト（硬調）モノクロ|hard-contrast black-and-white rendering with deep blacks and bright whites','リソグラフ|risograph print with grainy ink and subtle registration drift','活版印刷|letterpress print with lightly debossed ink on textured paper','シルクスクリーン|screen print with flat layers of opaque spot-color ink','粗いハーフトーン|coarse halftone shading with large visible dots','ドット|regular visible dot pattern','アメリカンコミック風|American comic-book finish with bold ink contours, flat spot colors and Ben-Day dots'],
 };
@@ -98,3 +98,13 @@ const avoid = {
     icon: {iconCrop:['丸い切り抜きで顔が見切れる','clear margin around the face for a circular crop'],background:['細かすぎる背景','simple background and clearly readable eyes']},
   },
 };
+
+
+// 私立コトワザ学園の制服プリセット
+choices.schoolPreset = [
+  '冬服・女子（焦げ茶ブレザー）|winter school uniform: dark brown blazer with gold buttons over a white long-sleeve shirt, burgundy tie with thin navy and white stripes, beige pleated skirt, white socks, black loafers, no emblem',
+  '冬服・男子（紺ブレザー）|winter school uniform: navy blazer over a white long-sleeve shirt, navy tie with thin white diagonal stripes, gray slacks, black loafers, no emblem',
+  '夏服・女子（紺Vネックベスト）|summer school uniform: navy V-neck vest over a white short-sleeve shirt',
+  '夏服・男子（紺Vネックベスト）|summer school uniform: navy V-neck vest over a white short-sleeve shirt, gray necktie, gray slacks',
+];
+const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';
