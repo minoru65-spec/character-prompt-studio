@@ -11,7 +11,7 @@ function normalize(value) {
     if (!Object.hasOwn(result, key) && !fields.has(key)) continue;
     if (typeof item === 'string' || typeof item === 'boolean') result[key] = item;
   }
-  for (const [key, keys] of [['faces',['part','trait','text','pin']],['items',['slot','name','color','material','pattern','fit','wear']]]) {
+  for (const [key, keys] of [['faces',['part','trait','text','pin']],['items',['slot','variant','name','color','material','pattern','fit','wear']]]) {
     result[key] = Array.isArray(value[key]) ? value[key].filter(row => row && typeof row === 'object').slice(0,100).map(row =>
       Object.fromEntries(keys.filter(k => typeof row[k] === 'string' || typeof row[k] === 'boolean').map(k => [k,row[k]]))) : [];
   }
@@ -30,7 +30,7 @@ const midNumbers = [
   ['weird','意外性',3000,0],
   ['seed','シード',4294967295,0],
 ];
-for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw']) fields.add(key);
+for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw','midVersion']) fields.add(key);
 for (const [flag] of midNumbers) {
   fields.add(`mid-${flag}`);
   fields.add(`value-${flag}`);
@@ -44,6 +44,10 @@ function node(tag, text, className) {
   if (text) el.textContent = text;
   if (className) el.className = className;
   return el;
+}
+function hint(control, text) {
+  control.parentElement.append(node('small', text, 'hint'));
+  return control;
 }
 function fixedOptions(values) {
   return values.map(value => [value, value.split('|')[0]]);
@@ -123,7 +127,8 @@ function renderRows() {
     field(grid,row,'pin','人物の特徴として優先する',null,{check:true});
   });
   listRows('items',state.items,(grid,row) => {
-    field(grid,row,'slot','アイテムの種類',fixedOptions(choices.garment));
+    field(grid,row,'slot','アイテムの種類',fixedOptions(choices.garment),{refresh:true});
+    if (itemVariants[row.slot]) field(grid,row,'variant','種類',fixedOptions(itemVariants[row.slot]));
     field(grid,row,'name','アイテム名',null,{placeholder:'例：ローファー / loafers'});
     for (const [key,label] of [['color','色'],['material','素材'],['pattern','柄'],['fit','サイズ感'],['wear','着用感']]) {
       field(grid,row,key,label,fixedOptions(choices[key]));
@@ -254,11 +259,14 @@ function render() {
     checkbox('midAspect','縦横比を付ける（--ar）',true);
     checkbox('midNo','除外対象を付ける（--no）',true);
     checkbox('midRaw','Rawモード（--raw）');
+    hint(select(settings,'midVersion','モデルのバージョン','midVersion',{disabled:!enabled}),
+      '画像を作るAIモデルの世代。指定なしなら最新のV8.2で生成。niji はアニメ・イラストが得意なモデル。');
     for (const [flag,label,max,defaultValue] of midNumbers) {
       checkbox(`mid-${flag}`,`${label}（--${flag}）`);
       const key = `value-${flag}`;
       state[key] ??= String(defaultValue);
-      field(settings,state,key,`${label}の値（0～${max}）`,null,{max,disabled:!enabled || !state[`mid-${flag}`]});
+      const valueField = field(settings,state,key,`${label}の値（0～${max}）`,null,{max,disabled:!enabled || !state[`mid-${flag}`]});
+      if (flag === 'seed') hint(valueField,'画像の元になる「乱数の番号」。同じプロンプトで同じ番号を使うと、ほぼ同じ画像を再現できる。プロンプトの一部だけ変えて見比べたいときに便利。');
     }
   }
 
@@ -316,7 +324,8 @@ function build(s) {
     s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
     s.wardrobeNote,
     ...s.items.map(row => {
-      const item = join([row.name,value(row.color),value(row.material),value(row.pattern),value(row.fit),value(row.wear)]);
+      const variant = itemVariants[row.slot]?.includes(row.variant) ? value(row.variant) : '';
+      const item = join([variant,row.name,value(row.color),value(row.material),value(row.pattern),value(row.fit),value(row.wear)]);
       return row.slot ? describe(value(row.slot),item) || value(row.slot) : item;
     }),
   ];
@@ -373,6 +382,7 @@ function build(s) {
     const useNo = useParams && s.midNo !== false;
     if (useParams) {
       if (s.midAspect !== false) params.push(`--ar ${ratio}`);
+      if (choices.midVersion.includes(s.midVersion)) params.push(value(s.midVersion));
       if (s.midRaw) params.push('--raw');
       for (const [flag,label,max] of midNumbers) {
         if (!s[`mid-${flag}`]) continue;
@@ -734,3 +744,4 @@ renderMeta();
 render();
 quiet = true; update(); quiet = false;
 setDirty(false);
+

@@ -45,7 +45,7 @@ const choices = {
   damage: ['控えめ|subtle','中程度|moderate','目立つ|pronounced'],
   face: ['輪郭|face shape','額|forehead','頬骨|cheekbones','顎|jawline','眉|eyebrows','目|eyes','まぶた|eyelids','鼻|nose','小鼻|nostrils','口角|corners of the mouth','唇|lips','耳|ears'],
   faceTrait: ['左側だけに特徴|a distinctive feature on the left side','右側だけに特徴|a distinctive feature on the right side','左右で少し異なる|slight natural asymmetry','丸みがある|rounded','細い|slender','幅広|wide','小さい|small'],
-  garment: ['トップス|top','羽織り|outerwear','ボトムス|bottoms','靴|shoes','バッグ|bag','小物|accessory'],
+  garment: ['トップス|top','羽織り|outerwear','ボトムス|bottoms','靴|shoes','バッグ|bag','小物|accessory','帽子|hat','眼鏡|eyeglasses','ピアス|earrings'],
   material: ['綿|cotton','麻|linen','ウール|wool','ウール混|wool blend','デニム|denim','レザー|leather','シルク|silk','ナイロン|nylon','ポリエステル|polyester'],
   fit: ['ジャストサイズ|regular fit','ゆったり|relaxed fit','細身|slim fit','オーバーサイズ|oversized'],
   wear: ['新品に近い|like new','洗い込んだ|well washed','折りじわ|natural creases','色あせ|fading','ほつれ|fraying'],
@@ -107,4 +107,12 @@ choices.schoolPreset = [
   '夏服・女子（紺Vネックベスト）|summer school uniform: navy V-neck vest over a white short-sleeve shirt',
   '夏服・男子（紺Vネックベスト）|summer school uniform: navy V-neck vest over a white short-sleeve shirt, gray necktie, gray slacks',
 ];
+// 帽子・眼鏡・ピアスの種類（アイテムの種類に応じて表示）
+const itemVariants = {
+  '帽子|hat': ['キャップ|baseball cap','ニット帽|knit beanie','バケットハット|bucket hat','ベレー帽|beret','麦わら帽子|straw hat','ハンチング|flat cap','中折れ帽|fedora'],
+  '眼鏡|eyeglasses': ['丸眼鏡|wearing round eyeglasses','スクエア|wearing rectangular eyeglasses','ボストン|wearing boston-shaped eyeglasses','ウェリントン|wearing wellington eyeglasses','細いメタルフレーム|wearing thin metal-frame eyeglasses','太い黒縁|wearing thick black-rimmed eyeglasses','ハーフリム|wearing half-rim eyeglasses','縁なし|wearing rimless eyeglasses','サングラス|wearing sunglasses'],
+  'ピアス|earrings': ['小さなスタッド|small stud earrings','フープ|hoop earrings','揺れるドロップ|dangling drop earrings','両耳に複数|multiple piercings in both ears','片耳だけ|a piercing in one ear only','軟骨ピアス|cartilage piercing'],
+};
+// Midjourneyのモデル（--v / --niji）
+choices.midVersion = ['V8.2（最新・既定）|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
 const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';
