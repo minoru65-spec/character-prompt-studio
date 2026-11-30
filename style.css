@@ -67,5 +67,6 @@ select:disabled{color:#a49da9;background-color:#28252d;cursor:not-allowed;opacit
 #dirty:empty{display:none}
 .polish{border-top:1px solid var(--line);margin-top:.9rem;padding-top:.85rem}
 .polish h3{font-size:.95rem;margin-bottom:.55rem}
+.hint{display:block;font-size:.78rem;line-height:1.5;color:var(--muted);font-weight:400}
 .danger[data-armed=true]{border-color:#ff8f8f;color:#ffb3b3}
 @media(max-width:520px){.roster-tools{grid-template-columns:1fr}}
