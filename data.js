@@ -83,6 +83,10 @@ const deformLevels = {
     photo: ['特徴を大きく誇張したデフォルメ表現（カリカチュア風）','strongly stylized, exaggerated caricature-like proportions and features'],
     art: ['頭を大きく体を小さくした強いデフォルメ（ちびキャラ風）','heavily deformed chibi-like proportions with a large head and a small simplified body'],
   },
+  // 落書きはイラストのみ。実写では選べない。
+  scribble: {
+    art: ['ノートの余白に描いたようなラフな落書き。走り書きの線、雑な塗り、崩れた比率','rough doodle as if scribbled in a notebook margin, loose sketchy lines, careless coloring, wobbly off-model proportions'],
+  },
 };
 
 // The second value is the exact form used in Midjourney. Visual constraints

@@ -165,16 +165,19 @@ function conflicts(s,key) {
 }
 // デフォルメ度と、頭身・画風の組み合わせが逆向きの指示になるものを警告する。
 function deformConflicts(s) {
+  if (s.deform === 'scribble' && s.mode !== 'art') return ['「落書き」はイラストのみです。実写ではデフォルメ度を指定しない扱いになります'];
   if (!deformLevels[s.deform] || s.mode !== 'art') return [];
-  const level = {faithful:'忠実',middle:'中間',deform:'デフォルメ'}[s.deform];
+  const level = {faithful:'忠実',middle:'中間',deform:'デフォルメ',scribble:'落書き'}[s.deform];
   const body = choices.artBody.indexOf(s.artBody);
   const style = s.artStyle?.split('|')[0];
   const clash = {
     faithful:{body:[2,3],style:['幼児絵']},
     middle:{body:[3],style:[]},
     deform:{body:[0,1],style:['アカデミック','半写実']},
+    scribble:{body:[],style:['アカデミック','半写実','厚塗り']},
   }[s.deform];
   const result = [];
+  if (s.deform === 'scribble' && isLineless(s)) result.push('デフォルメ度「落書き」と「輪郭線なし」が競合しています');
   if (clash.body.includes(body)) result.push(`デフォルメ度「${level}」と頭身「${s.artBody.split('|')[0]}」が競合しています`);
   if (clash.style.includes(style)) result.push(`デフォルメ度「${level}」とスタイル「${style}」が競合しています`);
   return result;
@@ -199,6 +202,7 @@ function render() {
   for (const id of ['profile','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
+  document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
 
   const profile = $('profile');
   select(profile,'purpose','画像の用途','purpose',{required:true,refresh:true});
