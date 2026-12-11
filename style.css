@@ -19,6 +19,10 @@ summary::marker{color:var(--accent)}
 legend{padding:0 .45rem;color:var(--muted);font-size:.875rem}
 .mode label{flex:1;border:1px solid var(--line);border-radius:9px;padding:.6rem;display:flex;align-items:center;justify-content:center;gap:.55rem;cursor:pointer}
 .mode label:has(:checked){background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:750}
+.deform{gap:.4rem}
+.deform label{position:relative;padding:.6rem .25rem;white-space:nowrap}
+.deform input{position:absolute;opacity:0;pointer-events:none}
+.deform label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-top:.85rem}
 label{color:var(--muted);font-size:.875rem;display:grid;gap:.3rem}
 input,select,textarea,button,.file-button{font:inherit}

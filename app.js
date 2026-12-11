@@ -24,6 +24,7 @@ function normalize(value) {
 const fields = new Set('mode purpose age platform language gender nationality includeNationality birth raised location occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime grimeArea skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
+fields.add('deform');
 const midNumbers = [
   ['stylize','作風の強さ',1000,100],
   ['chaos','構図や案のばらつき',100,0],
@@ -179,6 +180,7 @@ function renderNegatives() {
 function render() {
   for (const id of ['profile','appearance','wardrobe','finish','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
+  document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
 
   const profile = $('profile');
   select(profile,'purpose','画像の用途','purpose',{required:true,refresh:true});
@@ -382,8 +384,9 @@ function build(s) {
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
+  const deform = deformLevels[s.deform]?.[s.mode];
   const lines = [
-    medium,purposeDescriptions[purpose],
+    medium,deform && describe(pair('デフォルメ度','Stylization'),pair(deform[0],deform[1])),purposeDescriptions[purpose],
     s.mode === 'art' && describe(pair('描線','Linework'),join([value(s.lineWidth),value(s.linePressure)])),
     describe(pair('人物','Subject'),join(identity)),
     describe(pair('顔・肌・髪','Face, skin and hair'),join(details)),
@@ -479,6 +482,9 @@ function loadSettings(value) {
 $('settings').addEventListener('submit',event => event.preventDefault());
 for (const radio of document.querySelectorAll('input[name=mode]')) {
   radio.onchange = () => { state.mode = radio.value; isEdited = false; render(); update(); };
+}
+for (const radio of document.querySelectorAll('input[name=deform]')) {
+  radio.onchange = () => { state.deform = radio.value; update(); };
 }
 for (const [button,key] of [['add-face','faces'],['add-item','items']]) {
   $(button).onclick = () => {

@@ -28,6 +28,13 @@
         <label><input type="radio" name="mode" value="photo" checked> 実写</label>
         <label><input type="radio" name="mode" value="art"> イラスト</label>
       </fieldset>
+      <fieldset class="mode deform panel">
+        <legend>デフォルメ度</legend>
+        <label><input type="radio" name="deform" value="faithful"> 忠実</label>
+        <label><input type="radio" name="deform" value="middle"> 中間</label>
+        <label><input type="radio" name="deform" value="deform"> デフォルメ</label>
+        <label><input type="radio" name="deform" value="" checked> 指定しない</label>
+      </fieldset>
       <section class="panel"><h2>用途と人物</h2><div id="profile" class="grid"></div></section>
       <details class="panel"><summary>顔・肌・髪の特徴</summary><div id="appearance" class="grid"></div><div id="faces"></div><button type="button" id="add-face">＋ 顔の特徴を追加</button></details>
       <details class="panel" open><summary>衣装とアイテム</summary><div id="wardrobe" class="grid"></div><div id="items"></div><button type="button" id="add-item">＋ アイテムを追加</button></details>

@@ -69,6 +69,22 @@ choices.expression.push(
   'イィ～ダ！|playful teasing face, pulling down one lower eyelid with a finger and sticking out the tongue'
 );
 
+// 描画タイプ共通の「デフォルメ度」。値なし（指定しない）のときはプロンプトに入れない。
+const deformLevels = {
+  faithful: {
+    photo: ['実物に忠実な比率と質感の写実表現。誇張なし','true-to-life proportions and textures, no stylization or exaggeration'],
+    art: ['実在の人体比率に忠実な描写。誇張なし','faithful realistic anatomy and proportions, no exaggeration'],
+  },
+  middle: {
+    photo: ['写実を保ちつつ、顔立ちや体形を少しだけ誇張・様式化','mostly realistic with subtle stylization and gently exaggerated features'],
+    art: ['適度に簡略化・誇張した、写実とデフォルメの中間の描写','moderately stylized proportions, halfway between realistic and deformed'],
+  },
+  deform: {
+    photo: ['特徴を大きく誇張したデフォルメ表現（カリカチュア風）','strongly stylized, exaggerated caricature-like proportions and features'],
+    art: ['頭を大きく体を小さくした強いデフォルメ（ちびキャラ風）','heavily deformed chibi-like proportions with a large head and a small simplified body'],
+  },
+};
+
 // The second value is the exact form used in Midjourney. Visual constraints
 // that need context go in the main description rather than in --no.
 const avoid = {
