@@ -3,7 +3,7 @@ const choices = {
   age: ['子ども|child','10代|teenager','20代|adult in their twenties','30代|adult in their thirties','40代|adult in their forties','50代|adult in their fifties','60代以上|older adult'],
   gender: ['女性的|feminine presentation','男性的|masculine presentation','中性的|androgynous presentation'],
   photoStyle: ['スナップ|candid photograph','ポートレート|portrait photograph','ドキュメンタリー風|documentary photograph','フィルム写真風|analog film photograph'],
-  artStyle: ['手描きアニメ|hand-drawn anime illustration','セル画風|traditional cel illustration','漫画|manga illustration','半写実|semi-realistic illustration','水彩|watercolor illustration','厚塗り|painterly illustration'],
+  artStyle: ['手描きアニメ|hand-drawn anime illustration','セル画風|traditional cel illustration','漫画|manga illustration','半写実|semi-realistic illustration','水彩|watercolor illustration','厚塗り|painterly illustration','幼児絵|naive childlike crayon drawing, as if drawn by a young child','アカデミック|academic classical realism, atelier-style drawing with precise anatomy and chiaroscuro shading'],
   photoBody: ['自然な比率|natural body proportions','モデル体型|long-legged fashion model proportions','小柄|petite build','筋肉質|muscular build','ふくよか|full build'],
   build: ['スリム|slim build','標準|medium build','肥満（大きめの体格）|large-bodied with a high body-fat build'],
   artBody: ['写実寄り・8頭身|realistic eight-head proportions','漫画体型・6頭身|stylized six-head manga proportions','デフォルメ・4頭身|stylized four-head proportions','SD・2頭身|two-head-tall chibi proportions'],
