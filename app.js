@@ -173,8 +173,8 @@ function deformConflicts(s) {
   const clash = {
     faithful:{body:[2,3],style:['幼児絵']},
     middle:{body:[3],style:[]},
-    deform:{body:[0,1],style:['アカデミック','半写実']},
-    scribble:{body:[],style:['アカデミック','半写実','厚塗り']},
+    deform:{body:[0,1],style:['アカデミック','半写実','水彩リアル','色鉛筆（スーパーリアル）']},
+    scribble:{body:[],style:['アカデミック','半写実','厚塗り','水彩リアル','色鉛筆（スーパーリアル）']},
   }[s.deform];
   const result = [];
   if (s.deform === 'scribble' && isLineless(s)) result.push('デフォルメ度「落書き」と「輪郭線なし」が競合しています');
@@ -405,7 +405,7 @@ function build(s) {
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   warnings.push(...deformConflicts(s));
   if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
-  if (isLineless(s) && ['漫画','セル画風'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
+  if (isLineless(s) && ['漫画','セル画風','少女漫画（昭和時代）','少女漫画（BL風）','浮世絵風','POPアート'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
