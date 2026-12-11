@@ -178,7 +178,7 @@ function renderNegatives() {
   }
 }
 function render() {
-  for (const id of ['profile','appearance','wardrobe','finish','format','negative-text']) $(id).replaceChildren();
+  for (const id of ['profile','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
 
@@ -253,8 +253,6 @@ function render() {
   select(finish,'expression','表情');
   select(finish,'gesture','しぐさ');
   input(finish,'setting','背景・場所・時間帯');
-  select(finish,'ratio','縦横比');
-  select(finish,'resolution','希望解像度');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
   if (choices.finishEffect.some((effect,index) => effect === state.finishEffect && [2,5,6,7,8,9,10].includes(index))) {
     const duotone = state.finishEffect === choices.finishEffect[2];
@@ -262,6 +260,8 @@ function render() {
     input(finish,'inkTwo',duotone ? 'ハイライトの色' : '補助インク色','例：朱赤 / vermilion');
   }
   field(finish,state,'shotNote','構図・表情差分などの補足',null,{wide:true});
+  select($('size'),'ratio','縦横比');
+  select($('size'),'resolution','希望解像度');
 
   field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney'],['hf','Higgsfield']],{required:true,refresh:true});
   if (state.platform === 'hf') {}
