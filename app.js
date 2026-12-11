@@ -161,6 +161,22 @@ function conflicts(s,key) {
   );
   return false;
 }
+// デフォルメ度と、頭身・画風の組み合わせが逆向きの指示になるものを警告する。
+function deformConflicts(s) {
+  if (!deformLevels[s.deform] || s.mode !== 'art') return [];
+  const level = {faithful:'忠実',middle:'中間',deform:'デフォルメ'}[s.deform];
+  const body = choices.artBody.indexOf(s.artBody);
+  const style = s.artStyle?.split('|')[0];
+  const clash = {
+    faithful:{body:[2,3],style:['幼児絵']},
+    middle:{body:[3],style:[]},
+    deform:{body:[0,1],style:['アカデミック','半写実']},
+  }[s.deform];
+  const result = [];
+  if (clash.body.includes(body)) result.push(`デフォルメ度「${level}」と頭身「${s.artBody.split('|')[0]}」が競合しています`);
+  if (clash.style.includes(style)) result.push(`デフォルメ度「${level}」とスタイル「${style}」が競合しています`);
+  return result;
+}
 function renderNegatives() {
   const group = $('negative');
   group.replaceChildren();
@@ -381,6 +397,7 @@ function build(s) {
   if (s.build && s.mode === 'photo' && s.photoBody === choices.photoBody.at(-1) && s.build === choices.build[0]) warnings.push('スリムな体形とふくよかな体格');
   if (s.gaze === choices.gaze.at(-1) && s.gesture === choices.gesture[1]) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
+  warnings.push(...deformConflicts(s));
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
