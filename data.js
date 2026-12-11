@@ -10,7 +10,7 @@ const choices = {
   wardrobe: ['学生の制服|school uniform','カジュアル|casual outfit','ビジネス|business attire','フォーマル|formal attire','スポーツ|sportswear','作業着|workwear','和装|traditional Japanese clothing','ルームウェア|loungewear','職業の制服|work uniform','部活|school club attire','自由入力|custom attire'],
   season: ['春|spring clothes','夏|summer clothes','秋|autumn clothes','冬|winter clothes'],
   framing: ['全身|full-body framing','膝上|knees-up framing','腰上|waist-up framing','胸上|bust portrait','肩上|head-and-shoulders framing','顔アップ|face close-up','ドアップ|extreme facial close-up with the face filling the frame'],
-  lineWidth: ['極細線|hairline-thin contours','細線|fine contours','中太線|medium-weight contours','太線|bold, thick contours','輪郭は太く、細部は細く|bold outer contours and fine interior lines'],
+  lineWidth: ['極細線|hairline-thin contours','細線|fine contours','中太線|medium-weight contours','太線|bold, thick contours','輪郭は太く、細部は細く|bold outer contours and fine interior lines','輪郭線なし（色面と陰影で形を描く）|lineless style with no outlines, forms defined only by color blocks and shading'],
   linePressure: ['弱め・軽いタッチ|light pen pressure with delicate strokes','均一・強弱を抑える|even pen pressure with restrained stroke variation','強め・力強いタッチ|firm pen pressure with emphatic strokes','強弱をつける|variable pen pressure with broad-to-tapered strokes'],
   placement: ['中央|subject centered in the frame','左寄せ|subject positioned left in the frame','右寄せ|subject positioned right in the frame','上寄せ|subject positioned in the upper part of the frame','下寄せ|subject positioned in the lower part of the frame','左上の三分割交点|subject focal point on the upper-left rule-of-thirds intersection','右上の三分割交点|subject focal point on the upper-right rule-of-thirds intersection'],
   subjectScale: ['小さめ・余白を広く|subject occupies a small portion of the frame with generous surrounding space','中くらい・余白とバランス|moderate subject size balanced against surrounding space','大きめ・画面いっぱい|subject fills most of the frame'],
@@ -68,6 +68,26 @@ choices.expression.push(
   'おどける|playfully clowning with a mischievous grin',
   'イィ～ダ！|playful teasing face, pulling down one lower eyelid with a finger and sticking out the tongue'
 );
+
+// 描画タイプ共通の「デフォルメ度」。値なし（指定しない）のときはプロンプトに入れない。
+const deformLevels = {
+  faithful: {
+    photo: ['実物に忠実な比率と質感の写実表現。誇張なし','true-to-life proportions and textures, no stylization or exaggeration'],
+    art: ['実在の人体比率に忠実な描写。誇張なし','faithful realistic anatomy and proportions, no exaggeration'],
+  },
+  middle: {
+    photo: ['写実を保ちつつ、顔立ちや体形を少しだけ誇張・様式化','mostly realistic with subtle stylization and gently exaggerated features'],
+    art: ['適度に簡略化・誇張した、写実とデフォルメの中間の描写','moderately stylized proportions, halfway between realistic and deformed'],
+  },
+  deform: {
+    photo: ['特徴を大きく誇張したデフォルメ表現（カリカチュア風）','strongly stylized, exaggerated caricature-like proportions and features'],
+    art: ['頭を大きく体を小さくした強いデフォルメ（ちびキャラ風）','heavily deformed chibi-like proportions with a large head and a small simplified body'],
+  },
+  // 落書きはイラストのみ。実写では選べない。
+  scribble: {
+    art: ['ノートの余白に描いたようなラフな落書き。走り書きの線、雑な塗り、崩れた比率','rough doodle as if scribbled in a notebook margin, loose sketchy lines, careless coloring, wobbly off-model proportions'],
+  },
+};
 
 // The second value is the exact form used in Midjourney. Visual constraints
 // that need context go in the main description rather than in --no.
