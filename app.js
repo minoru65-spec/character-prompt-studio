@@ -147,8 +147,10 @@ function activeRules(s) {
   const context = purposeKey(s);
   return {...avoid[s.mode], ...avoid.common, ...avoid.purpose[context]};
 }
+const isLineless = s => s.mode === 'art' && s.lineWidth === choices.lineWidth.at(-1);
 function conflicts(s,key) {
   const custom = s.negativeText[s.mode] || '';
+  if (key === 'outline') return isLineless(s);
   if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1);
   if (key === 'blurFace') return s.blur === choices.blur.at(-1);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
@@ -322,8 +324,8 @@ function build(s) {
   const base = s.mode === 'photo' ? s.photoStyle : s.artStyle;
   const detailedArt = s.mode === 'art' && s.artStyle === '半写実|semi-realistic illustration';
   const medium = detailedArt ? pair(
-    `緻密な半写実デジタルイラスト。写実寄りの人体構造と、${s.lineWidth ? '手描きの輪郭線' : '手描きの細い輪郭線'}、重ね塗りの陰影、髪や布の細かな筆致が見える描画。`,
-    `Intricate hand-drawn semi-realistic digital illustration, realistic anatomy, ${s.lineWidth ? 'hand-drawn contours' : 'fine drawn contours'}, layered painted shadows, visible painted strokes in individual hair strands and fabric folds.`
+    `緻密な半写実デジタルイラスト。写実寄りの人体構造と、${isLineless(s) ? '輪郭線を使わない色面' : s.lineWidth ? '手描きの輪郭線' : '手描きの細い輪郭線'}、重ね塗りの陰影、髪や布の細かな筆致が見える描画。`,
+    `Intricate hand-drawn semi-realistic digital illustration, realistic anatomy, ${isLineless(s) ? 'no outlines, forms built from color' : s.lineWidth ? 'hand-drawn contours' : 'fine drawn contours'}, layered painted shadows, visible painted strokes in individual hair strands and fabric folds.`
   ) : value(base);
   const shape = s.mode === 'photo' ? s.photoBody : s.artBody;
   const purpose = purposeKey(s);
@@ -398,6 +400,8 @@ function build(s) {
   if (s.gaze === choices.gaze.at(-1) && s.gesture === choices.gesture[1]) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   warnings.push(...deformConflicts(s));
+  if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
+  if (isLineless(s) && ['漫画','セル画風'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
