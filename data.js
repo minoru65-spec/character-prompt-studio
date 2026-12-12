@@ -120,6 +120,105 @@ const avoid = {
 };
 
 
+// 画材・版画系のスタイル（シルエット・ピクセルアート・水彩などは既存の選択肢を使う）
+choices.artStyle.push(
+  '油彩|oil painting with rich impasto brushwork and visible canvas texture',
+  '木版画|woodblock print with carved wood-grain texture, bold shapes and a few flat ink colors',
+  'リノカット|linocut print with bold carved lines, strong contrast and rough ink edges',
+  'ステンドグラス|stained glass artwork with bright translucent color panes separated by dark lead lines',
+  '切り絵|paper cut-out art made of layered cut paper shapes with crisp cut edges and soft shadows',
+  '墨絵|sumi-e ink wash painting with expressive black ink brushstrokes and graded gray washes',
+  'ペン画|pen and ink drawing with fine linework, hatching and cross-hatching',
+);
+choices.finishEffect.push('スクリーントーン|manga screentone shading with fine dot-pattern tone sheets');
+// カラー表現。未選択なら用途プリセットの推奨値を使う。
+choices.colorTone = [
+  'フルカラー|full natural color palette',
+  'パステル|soft pastel palette with light, low-saturation hues',
+  'ビビッド（高彩度）|vivid, highly saturated colors',
+  '限定色（スクリーンプリント風2〜3色）|limited palette of only two or three flat spot colors, screen-print style',
+  '限定色（レトロポスター風）|limited retro poster palette of a few muted, slightly faded colors',
+  'セピア|sepia-toned monochrome like an old photograph',
+  'モノクロ（グレースケール）|black-and-white grayscale',
+  'モノクロ（白黒2値）|pure black and white only, no gray tones',
+];
+const colorfulTones = choices.colorTone.slice(0,5);
+// 画像の用途プリセット。色（color）とタッチ（説明文）は用途に合わせて自動でプロンプトへ入る。
+// lineArt: 線画向け（実写では警告）／mono: 白黒向け（カラー指定で警告）
+const usagePresets = [
+  {key:'picturebook',group:'アート',label:'絵本の挿絵',name:'picture book illustration',ratio:'3:2',color:'パステル',
+    ja:'絵本の挿絵。温かみのある手描きのタッチとやさしい色で、物語の一場面として読める構図。',
+    en:'Picture book illustration, warm hand-drawn touch and gentle colors, composed as a readable scene from a story.'},
+  {key:'mangaPanel',group:'アート',label:'漫画のコマ',name:'manga panel',ratio:'2:3',color:'モノクロ（グレースケール）',
+    ja:'漫画の1コマ。白黒のペン線とスクリーントーン、動きと感情が伝わる構図。',
+    en:'Single manga panel, black ink linework with screentone shading, dynamic composition conveying motion and emotion.'},
+  {key:'poster',group:'アート',label:'ポスター・アートプリント',name:'poster or art print',ratio:'2:3',
+    ja:'額装して飾れるポスター／アートプリント。完成度の高い一枚絵で、全体の色と形にまとまりを持たせる。',
+    en:'Poster or art print suitable for framing, a polished standalone artwork with a cohesive composition and palette.'},
+  {key:'concept',group:'アート',label:'コンセプトアート（設定画）',name:'concept art',ratio:'16:9',color:'フルカラー',
+    ja:'コンセプトアート。人物と世界観・空気感が伝わる背景を、絵画的なタッチで描く。',
+    en:'Concept art showing the character within their world, atmospheric environment, painterly rendering.'},
+  {key:'expressions',group:'エンタメ',label:'表情集（喜怒哀楽の差分）',name:'expression sheet',ratio:'3:2',color:'フルカラー',
+    ja:'同じ人物の表情差分シート。喜・怒・哀・楽の顔を並べ、髪型・衣装・画風を統一。無地背景。',
+    en:'Expression sheet of the same character showing joy, anger, sorrow and delight side by side, identical hairstyle, outfit and art style, plain background.',
+    avoid:{exprDrift:['表情ごとの顔立ち・髪型のズレ','identical facial features and hairstyle in every expression']}},
+  {key:'standing',group:'エンタメ',label:'ゲーム立ち絵',name:'game character sprite',ratio:'2:3',color:'フルカラー',
+    ja:'ゲームの立ち絵。正面寄りの立ちポーズで、切り抜きやすいはっきりした輪郭、くっきりとしたアニメ塗り。',
+    en:'Game character standing sprite, standing pose facing mostly forward, clean silhouette for easy cutout, crisp cel-style shading.',
+    avoid:{standBg:['ごちゃついた背景','plain uncluttered background for easy cutout']}},
+  {key:'tcg',group:'エンタメ',label:'トレーディングカード風',name:'trading card art',ratio:'2:3',color:'ビビッド（高彩度）',
+    ja:'トレーディングカードのイラスト。迫力ある決めポーズ、ドラマチックな光と背景エフェクト。',
+    en:'Trading card game illustration, dynamic hero pose, dramatic lighting and background effects.',
+    avoid:{cardFrame:['カードの枠・文字の描き込み','card frame',true]}},
+  {key:'stamp',group:'エンタメ',label:'LINEスタンプ',name:'chat sticker',ratio:'1:1',color:'ビビッド（高彩度）',
+    ja:'チャット用スタンプのイラスト。一目で伝わる誇張した表情とポーズ、太めの輪郭線、白フチ付きで背景なし。',
+    en:'Chat sticker illustration, exaggerated expression and pose readable at a glance, bold outlines, white sticker border, no background.',
+    avoid:{tinyDetail:['小さくすると潰れる細部','simple shapes that stay readable at small sizes']}},
+  {key:'flat',group:'プロフェッショナル',label:'ビジネス資料用フラットイラスト',name:'flat business illustration',ratio:'3:2',color:'フルカラー',
+    ja:'ビジネス資料向けのフラットイラスト。シンプルな形と陰影を抑えたベタ塗り、落ち着いた配色、白背景。',
+    en:'Flat vector-style illustration for business slides, simple shapes, solid fills with minimal shading, calm corporate palette, white background.'},
+  {key:'mascot',group:'プロフェッショナル',label:'マスコット・ブランドキャラクター',name:'brand mascot',ratio:'1:1',color:'ビビッド（高彩度）',
+    ja:'企業・ブランドのマスコット。親しみやすく覚えやすい形、すっきりした輪郭、少ない色数、無地背景。',
+    en:'Brand mascot character design, friendly and memorable shape, clean outlines, few colors, plain background.',
+    avoid:{tinyDetail:['小さくすると潰れる細部','simple shapes that stay readable at small sizes']}},
+  {key:'manual',group:'プロフェッショナル',label:'説明図・マニュアル用の線画',name:'instructional line drawing',ratio:'3:2',color:'モノクロ（白黒2値）',lineArt:true,mono:true,
+    ja:'説明図・マニュアル用の線画。均一な黒い線のみで、陰影やグラデーションなし。白背景でモノクロ印刷向け。',
+    en:'Instructional line drawing for manuals, uniform black lines only, no shading or gradients, white background, suitable for monochrome printing.',
+    avoid:{shading:['陰影・グラデーション','line-only drawing without shading or gradients']}},
+  {key:'textbook',group:'プロフェッショナル',label:'教材・図鑑風',name:'educational illustration',ratio:'2:3',color:'フルカラー',
+    ja:'教材・図鑑風のイラスト。正確で分かりやすい描写、均一な光、白背景、説明に使いやすい中立的なポーズ。',
+    en:'Educational encyclopedia-style illustration, accurate and clear depiction, even lighting, white background, neutral pose suited to explanation.'},
+  {key:'medical',group:'プロフェッショナル',label:'医療・科学イラスト',name:'medical and scientific illustration',ratio:'2:3',color:'フルカラー',
+    ja:'医療・科学イラスト。解剖学的に正確で誇張なし、清潔で落ち着いた配色、白背景。',
+    en:'Medical and scientific illustration, anatomically accurate with no exaggeration, clean restrained palette, white background.'},
+  {key:'banner',group:'プロフェッショナル',label:'広告バナー',name:'advertising banner',ratio:'16:9',color:'ビビッド（高彩度）',
+    ja:'広告バナー用の横長ビジュアル。人物を片側に寄せ、反対側に文字を載せる余白を確保。目を引く明るい配色。',
+    en:'Wide advertising banner visual, subject placed to one side with clear empty copy space on the other side, eye-catching bright colors.',
+    avoid:{copyBlock:['文字用の余白をふさぐ要素','clear empty copy space']}},
+  {key:'logo',group:'プロフェッショナル',label:'名刺・ロゴ用のシンプル版',name:'simple logo mark',ratio:'1:1',color:'限定色（スクリーンプリント風2〜3色）',
+    ja:'名刺やロゴに使えるシンプルなマーク。最小限の線と面、少ない色数、小さくしても判別できる形、無地背景。',
+    en:'Simple emblem version for business cards and logos, minimal lines and shapes, very few colors, recognizable at small sizes, plain background.',
+    avoid:{tinyDetail:['小さくすると潰れる細部','simple shapes that stay readable at small sizes'],gradient:['グラデーション・細かい陰影','flat solid shapes without gradients']}},
+  {key:'coloring',group:'実用・出力',label:'塗り絵用の線画',name:'coloring page line art',ratio:'2:3',color:'モノクロ（白黒2値）',lineArt:true,mono:true,
+    ja:'塗り絵用の線画。白地にはっきりした黒い輪郭線のみ。線を閉じて塗り分けやすくし、色・陰影・グレーは入れない。',
+    en:'Coloring book line art, clean bold black outlines on pure white, closed shapes easy to color in, no color, shading or gray fills.',
+    avoid:{fills:['色塗り・陰影・グレーの塗り','pure line art with unfilled white areas'],openLines:['途切れた輪郭線','closed continuous outlines']}},
+  {key:'fax',group:'実用・出力',label:'白黒印刷・FAX向け（高コントラスト）',name:'high-contrast print version',ratio:'2:3',color:'モノクロ（白黒2値）',mono:true,
+    ja:'白黒印刷・FAX向けの高コントラスト画像。くっきりした黒と白で、中間調や細かいグラデーションを避ける。',
+    en:'High-contrast black-and-white image for monochrome printing and fax, crisp blacks and whites, avoiding midtones and fine gradients.',
+    avoid:{midtone:['中間調・細かいグラデーション','crisp black and white without midtones']}},
+  {key:'goods',group:'実用・出力',label:'グッズ用（Tシャツ・ステッカー／背景透過）',name:'merchandise design',ratio:'1:1',color:'ビビッド（高彩度）',
+    ja:'Tシャツやステッカー用のグッズデザイン。人物だけを切り抜いた構図で輪郭をくっきりさせ、背景は透過（できない場合は切り抜きやすい単色）。',
+    en:'Merchandise design for T-shirts and stickers, isolated character with crisp edges, transparent background (or a plain solid backdrop that is easy to remove).',
+    avoid:{goodsBg:['背景の描き込み','isolated subject with no background scenery']}},
+];
+for (const preset of usagePresets) {
+  preset.option = `${preset.label}|${preset.name}`;
+  preset.tone = choices.colorTone.find(tone => tone.startsWith(`${preset.color}|`)) || '';
+  choices.purpose.push(preset.option);
+  if (preset.avoid) avoid.purpose[preset.key] = preset.avoid;
+}
+
 // 私立コトワザ学園の制服プリセット
 choices.schoolPreset = [
   '冬服・女子（焦げ茶ブレザー）|winter school uniform: dark brown blazer with gold buttons over a white long-sleeve shirt, burgundy tie with thin navy and white stripes, beige pleated skirt, white socks, black loafers, no emblem',

@@ -25,6 +25,7 @@ const fields = new Set('mode purpose age platform language gender nationality in
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
+fields.add('colorTone');
 const midNumbers = [
   ['stylize','作風の強さ',1000,100],
   ['chaos','構図や案のばらつき',100,0],
@@ -141,7 +142,19 @@ function renderRows() {
 function purposeKey(s) {
   if (s.purpose === choices.purpose[1]) return 'sheet';
   if (s.purpose === choices.purpose[2]) return 'icon';
-  return 'portrait';
+  return usagePresets.find(preset => preset.option === s.purpose)?.key || 'portrait';
+}
+const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
+// カラー表現：明示指定 > 用途プリセットの推奨
+const colorToneOf = s => choices.colorTone.includes(s.colorTone) ? s.colorTone : usagePreset(s)?.tone || '';
+function usageConflicts(s) {
+  const preset = usagePreset(s);
+  if (!preset) return [];
+  const result = [];
+  if (preset.lineArt && s.mode === 'photo') result.push(`用途「${preset.label}」は線画向けです。描画タイプは「イラスト」がおすすめです`);
+  if (preset.lineArt && isLineless(s)) result.push(`用途「${preset.label}」と「輪郭線なし」が競合しています`);
+  if (preset.mono && colorfulTones.includes(s.colorTone)) result.push(`用途「${preset.label}」は白黒向けですが、カラー表現「${s.colorTone.split('|')[0]}」が指定されています`);
+  return result;
 }
 function activeRules(s) {
   const context = purposeKey(s);
@@ -155,7 +168,7 @@ function conflicts(s,key) {
   if (key === 'blurFace') return s.blur === choices.blur.at(-1);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
   if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(s.shotNote || '');
-  if (key === 'logo') return /ロゴ|logo/i.test(s.wardrobeNote || '') || s.items.some(row => /ロゴ|logo/i.test(row.name || ''));
+  if (key === 'logo') return purposeKey(s) === 'logo' || /ロゴ|logo/i.test(s.wardrobeNote || '') || s.items.some(row => /ロゴ|logo/i.test(row.name || ''));
   if (key === 'custom') return (
     (/ぼかし(?:を)?(?:禁止|なし)|no blur/i.test(custom) && Boolean(s.blur && s.blur !== choices.blur[0])) ||
     (/汚れ(?:を)?(?:禁止|なし)|no dirt/i.test(custom) && choices.grime.slice(2).includes(s.grime)) ||
@@ -205,7 +218,22 @@ function render() {
   document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
 
   const profile = $('profile');
-  select(profile,'purpose','画像の用途','purpose',{required:true,refresh:true});
+  const purposeControl = select(profile,'purpose','画像の用途','purpose',{required:true,refresh:true});
+  const purposeGroups = [['基本',choices.purpose.slice(0,3)]];
+  for (const preset of usagePresets) {
+    const group = purposeGroups.find(([name]) => name === preset.group);
+    if (group) group[1].push(preset.option);
+    else purposeGroups.push([preset.group,[preset.option]]);
+  }
+  purposeControl.replaceChildren(...purposeGroups.map(([name,items]) => {
+    const group = document.createElement('optgroup');
+    group.label = name;
+    group.append(...items.map(item => new Option(item.split('|')[0], item)));
+    return group;
+  }));
+  purposeControl.value = state.purpose;
+  const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
+  hint(toneControl,'色の扱い。「用途に合わせる」なら用途ごとのおすすめの色がプロンプトに入る。シルエットやピクセルアートは「構図・質感・仕上げ」のスタイルから選ぶ。');
   select(profile,'age','年齢帯');
   select(profile,'gender','性別表現');
   input(profile,'occupation','職業・立場');
@@ -340,6 +368,7 @@ function build(s) {
     icon:s.placement || s.subjectScale || s.negativeSpace ? pair('人物アイコン。','Character avatar.') :
       s.framing ? pair('人物を中央に配置したアイコン。','Centered character avatar.') :
       pair('正方形のアイコン。顔を中央に置き、円形に切り抜ける余白を確保。','Square face-centered avatar, with safe margins for a circular crop.'),
+    ...Object.fromEntries(usagePresets.map(preset => [preset.key,pair(preset.ja,preset.en)])),
   };
   const nationalities = (s.nationality || '').split(',').filter(code => countryCodes.includes(code)).map(code => en ? countryEnglish.of(code) : countries.of(code));
   const identity = [
@@ -370,7 +399,8 @@ function build(s) {
       return row.slot ? describe(value(row.slot),item) || value(row.slot) : item;
     }),
   ];
-  const ratio = value(s.ratio) || ({sheet:'3:2',icon:'1:1',portrait:'2:3'})[purpose];
+  const ratio = value(s.ratio) || ({sheet:'3:2',icon:'1:1',portrait:'2:3'})[purpose] || usagePreset(s)?.ratio || '2:3';
+  const tone = colorToneOf(s);
   const angle = choices.cameraAngle[Number(s.cameraAngle) - 1];
   const lens = choices.cameraLens[Number(s.cameraLens) - 1];
   const camera = join([
@@ -404,6 +434,7 @@ function build(s) {
   if (s.gaze === choices.gaze.at(-1) && s.gesture === choices.gesture[1]) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   warnings.push(...deformConflicts(s));
+  warnings.push(...usageConflicts(s));
   if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
   if (isLineless(s) && ['漫画','セル画風','少女漫画（昭和時代）','少女漫画（BL風）','浮世絵風','POPアート'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
@@ -412,6 +443,7 @@ function build(s) {
   const deform = deformLevels[s.deform]?.[s.mode];
   const lines = [
     medium,deform && describe(pair('デフォルメ度','Stylization'),pair(deform[0],deform[1])),purposeDescriptions[purpose],
+    describe(pair('色の扱い','Color treatment'),value(tone)),
     s.mode === 'art' && describe(pair('描線','Linework'),join([value(s.lineWidth),value(s.linePressure)])),
     describe(pair('人物','Subject'),join(identity)),
     describe(pair('顔・肌・髪','Face, skin and hair'),join(details)),
