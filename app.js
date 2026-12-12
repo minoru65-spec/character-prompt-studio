@@ -527,13 +527,12 @@ function update() {
   const {prompt,warnings} = build(state);
   if (!isEdited) $('result').value = prompt;
   showWarnings(warnings);
-  if (!quiet) setDirty(true);
 }
 function loadSettings(value) {
   state = normalize(value);
   isEdited = false;
   render();
-  quiet = true; update(); quiet = false;
+  update();
 }
 
 $('settings').addEventListener('submit',event => event.preventDefault());
@@ -559,9 +558,7 @@ $('result').oninput = () => {
 $('regenerate').onclick = () => {
   isEdited = false;
   $('status').textContent = '設定から再生成しました。';
-  const wasDirty = roster.dirty;
-  quiet = true; update(); quiet = false;
-  setDirty(wasDirty);
+  update();
 };
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('result').value); }
@@ -576,198 +573,270 @@ $('copy').onclick = async () => {
 };
 
 
-// ---------- キャラ名簿（クラウド保存） ----------
-let quiet = false;
-const roster = {db:null, list:[], currentId:null, meta:{}, dirty:false, armedDelete:false, pendingOpen:null, saving:false};
-const blankMeta = () => ({name:'',group:'',sex:'',number:'',file:'',note:''});
-roster.meta = blankMeta();
-const sexLabel = sex => sex === 'G' ? '女子' : sex === 'B' ? '男子' : '';
-function showCardName() {
-  const el = document.getElementById('card-name');
-  if (el) el.textContent = roster.meta.name ? `— ${roster.meta.name}` : '';
+// ---------- プロンプト履歴（画像サンプル付き） ----------
+// Artifact上ではクラウド（db＋assets）、それ以外（GitHub版など）ではこのブラウザのIndexedDBに保存する。
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const saved = {store:null, list:[], saving:false, armed:null, pending:[]};
+const platformLabel = {gpt:'GPT', mid:'Midjourney', hf:'Higgsfield'};
+const newId = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const plain = value => JSON.parse(JSON.stringify(value));
+function errorText(e) {
+  if (e?.code === 'unsupported_type' && e.message) return e.message;
+  if (e?.code === 'quota_exceeded' || e?.name === 'QuotaExceededError') return '保存容量がいっぱいです。不要な履歴を削除してください。';
+  if (e?.code === 'invalid_argument' || e?.code === 'permission_denied') return 'このページでは履歴を書き換える権限がありません。';
+  return '保存できませんでした。少し待ってからもう一度お試しください。';
 }
-function setDirty(flag) {
-  roster.dirty = flag;
-  showCardName();
-  $('dirty').textContent = flag ? '未保存の変更あり' : '';
-}
-function tagOf(c) {
-  return [c.group ? `${c.group}班` : '', `${sexLabel(c.sex)}${c.number || ''}`].filter(Boolean).join(' ') || '—';
-}
-function parseFile(name) {
-  const m = /^([A-Za-z])_([BG])(\d+)[ _](.+?)(?:\.[A-Za-z0-9]+)?$/.exec((name || '').split(/[\\/]/).pop().replace(/"/g,''));
-  return m ? {group:m[1].toUpperCase(), sex:m[2], number:m[3], name:m[4].replace(/_/g,' ').trim()} : null;
-}
-function renderMeta() {
-  const meta = $('meta');
-  meta.replaceChildren();
-  const m = roster.meta;
-  const mark = () => setDirty(true);
-  const add = (key,label,options,config={}) => {
-    const control = field(meta,m,key,label,options,config);
-    control.addEventListener(options ? 'change' : 'input', mark);
-    return control;
+async function cloudStore() {
+  if (!(window.claude && window.claude.use)) return null;
+  const db = await window.claude.use('db');
+  if (!db) return null;
+  const assets = await window.claude.use('assets');
+  const docs = db.collection('history');
+  return {
+    kind:'cloud', images:Boolean(assets),
+    subscribe(onList,onError) {
+      docs.onSnapshot(snap => onList(snap.docs.map(d => ({...d.data(), id:d.id})), !snap.metadata.fromCache), onError);
+    },
+    imageUrl: img => typeof img.url === 'string' && (img.url.startsWith('/_blob/') || img.url.startsWith('https://')) ? img.url : `/_blob/${img.id}`,
+    async upload(files) {
+      const out = [];
+      for (const file of files) {
+        const asset = await assets.upload(file);
+        out.push({id:asset.id, url:asset.url, name:file.name || ''});
+      }
+      return out;
+    },
+    async dropImages(images) { for (const img of images) { try { await assets.delete(img.id); } catch {} } },
+    async put(entry) { const {id,...body} = entry; await docs.doc(id).set(body); },
+    async remove(entry) { await docs.doc(entry.id).delete(); await this.dropImages(entry.images || []); },
   };
-  add('name','名前',null,{placeholder:'例：黒川 澪'});
-  const file = add('file','キャラシートのファイル名',null,{placeholder:'例：F_G15_黒川_澪.png'});
-  file.addEventListener('change', () => {
-    const parsed = parseFile(file.value.trim());
-    if (!parsed) return;
-    for (const key of ['group','sex','number','name']) if (!m[key]) m[key] = parsed[key];
-    renderMeta();
+}
+function localStore() {
+  if (!window.indexedDB) return null;
+  let listener = null;
+  const urls = new Map();
+  const open = new Promise((resolve,reject) => {
+    const request = indexedDB.open('character-studio',1);
+    request.onupgradeneeded = () => request.result.createObjectStore('history',{keyPath:'id'});
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
-  add('group','班',['A','B','C','D','E','F'].map(g => [g,`${g}班`]));
-  add('sex','性別',[['G','女子'],['B','男子']]);
-  add('number','番号',null,{placeholder:'例：15'});
-  add('note','メモ',null,{wide:true,placeholder:'例：明るいムードメーカー。ずっこけ役が得意'});
+  const run = async (mode,work) => {
+    const db = await open;
+    return new Promise((resolve,reject) => {
+      const tx = db.transaction('history',mode);
+      const request = work(tx.objectStore('history'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  };
+  const refresh = async () => { if (listener) listener(await run('readonly',store => store.getAll()), true); };
+  return {
+    kind:'local', images:true, ready:open,
+    subscribe(onList,onError) { listener = onList; refresh().catch(onError); },
+    imageUrl(img) {
+      if (!urls.has(img.id)) urls.set(img.id, URL.createObjectURL(img.blob));
+      return urls.get(img.id);
+    },
+    async upload(files) { return files.map(file => ({id:newId('i'), blob:new Blob([file],{type:file.type}), name:file.name || ''})); },
+    async dropImages(images) { for (const img of images) { if (urls.has(img.id)) URL.revokeObjectURL(urls.get(img.id)); urls.delete(img.id); } },
+    async put(entry) { await run('readwrite',store => store.put(entry)); await refresh(); },
+    async remove(entry) { await run('readwrite',store => store.delete(entry.id)); await this.dropImages(entry.images || []); await refresh(); },
+  };
 }
-function filtered() {
-  const g = $('filter-group').value, sx = $('filter-sex').value, q = $('filter-text').value.trim().toLowerCase();
-  return roster.list.filter(c => (!g || c.group === g) && (!sx || c.sex === sx) &&
-    (!q || `${c.name || ''} ${c.note || ''} ${c.file || ''}`.toLowerCase().includes(q)));
+function acceptImages(files, room) {
+  const ok = [...files].filter(file => file.type.startsWith('image/') && file.size <= MAX_IMAGE_BYTES);
+  const notes = [];
+  if (ok.length < files.length) notes.push('画像以外か20MBを超えるファイルは除きました');
+  if (ok.length > room) notes.push(`画像は1件につき${MAX_IMAGES}枚までです`);
+  return {files:ok.slice(0,Math.max(room,0)), note:notes.join('。')};
 }
-function sortKey(c) {
-  return `${c.group || 'Z'}_${c.sex === 'G' ? 1 : c.sex === 'B' ? 0 : 2}_${String(c.number || '').padStart(4,'0')}_${c.name || ''}`;
+function renderPending() {
+  const box = $('history-preview');
+  for (const img of box.querySelectorAll('img')) URL.revokeObjectURL(img.src);
+  box.replaceChildren();
+  saved.pending.forEach((file,index) => {
+    const wrap = node('div','','thumb');
+    const img = node('img');
+    img.src = URL.createObjectURL(file);
+    img.alt = file.name || `画像${index + 1}`;
+    const remove = node('button','×','thumb-remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label',`${img.alt}を外す`);
+    remove.onclick = () => { saved.pending.splice(index,1); renderPending(); };
+    wrap.append(img,remove);
+    box.append(wrap);
+  });
 }
-function renderRoster() {
-  const groups = [...new Set(roster.list.map(c => c.group).filter(Boolean))].sort();
-  const gSel = $('filter-group'), keep = gSel.value;
-  gSel.replaceChildren(new Option('すべて',''), ...groups.map(g => new Option(`${g}班`, g)));
-  gSel.value = groups.includes(keep) ? keep : '';
-  const list = $('roster');
-  list.replaceChildren();
-  const rows = filtered().sort((a,b) => sortKey(a).localeCompare(sortKey(b),'ja'));
-  if (!rows.length) {
-    list.append(node('li', roster.list.length ? '条件に合う人物がいません。' : 'まだ人物がいません。「＋ 新しい人物」から登録できます。', 'roster-empty'));
+$('history-images').onchange = () => {
+  const input = $('history-images');
+  const {files,note} = acceptImages(input.files, MAX_IMAGES - saved.pending.length);
+  saved.pending.push(...files);
+  input.value = '';
+  renderPending();
+  $('status').textContent = note;
+};
+async function saveHistory() {
+  if (!saved.store) { $('status').textContent = 'この環境では履歴を保存できません。'; return; }
+  if (saved.saving) return;
+  const prompt = $('result').value.trim();
+  if (!prompt) { $('status').textContent = 'プロンプトが空です。'; return; }
+  saved.saving = true;
+  $('history-save').disabled = true;
+  $('status').textContent = saved.pending.length ? '画像をアップロードして保存しています…' : '保存しています…';
+  try {
+    const images = saved.pending.length ? await saved.store.upload(saved.pending) : [];
+    await saved.store.put({id:newId('h'), title:$('history-title').value.trim(), prompt, platform:state.platform,
+      settings:plain(state), images, fav:false, createdAt:new Date().toISOString()});
+    saved.pending = [];
+    $('history-title').value = '';
+    renderPending();
+    $('history-panel').open = true;
+    $('status').textContent = '履歴に保存しました。';
+  } catch (e) {
+    $('status').textContent = errorText(e);
+  } finally {
+    saved.saving = false;
+    $('history-save').disabled = false;
   }
-  for (const c of rows) {
-    const li = node('li');
-    const btn = node('button');
-    btn.type = 'button';
-    btn.setAttribute('aria-current', String(c.id === roster.currentId));
-    btn.append(node('span', tagOf(c), 'tag'), node('span', c.name || '（名前なし）'));
-    btn.onclick = () => openCharacter(c.id);
-    li.append(btn);
+}
+$('history-save').onclick = saveHistory;
+async function updateEntry(entry, change, message) {
+  try {
+    await saved.store.put({...entry, ...change});
+    if (message) $('status').textContent = message;
+  } catch (e) { $('status').textContent = errorText(e); }
+}
+async function addImages(entry, fileList) {
+  const {files,note} = acceptImages(fileList, MAX_IMAGES - (entry.images || []).length);
+  if (!files.length) { $('status').textContent = note || '追加できる画像がありません。'; return; }
+  $('status').textContent = '画像をアップロードしています…';
+  try {
+    const images = await saved.store.upload(files);
+    await updateEntry(entry, {images:[...(entry.images || []), ...images]}, note || '画像を追加しました。');
+  } catch (e) { $('status').textContent = errorText(e); }
+}
+async function removeImage(entry, index) {
+  const images = [...(entry.images || [])];
+  const [gone] = images.splice(index,1);
+  await updateEntry(entry, {images}, '画像を外しました。');
+  if (gone) await saved.store.dropImages([gone]);
+}
+function openEntry(entry) {
+  loadSettings(entry.settings);
+  $('result').value = entry.prompt || '';
+  isEdited = $('result').value !== build(state).prompt;
+  showWarnings(build(state).warnings);
+  $('status').textContent = `「${entry.title || '無題'}」を開きました。${isEdited ? '保存時のプロンプトを表示しています。「設定から再生成」で設定から作り直せます。' : ''}`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); $('status').textContent = 'プロンプトをコピーしました。'; }
+  catch { $('status').textContent = '「開く」でプレビューに表示してからコピーしてください。'; }
+}
+async function deleteEntry(entry) {
+  if (saved.armed !== entry.id) { saved.armed = entry.id; renderHistory(); return; }
+  saved.armed = null;
+  try { await saved.store.remove(entry); $('status').textContent = `「${entry.title || '無題'}」を削除しました。`; }
+  catch { $('status').textContent = '削除できませんでした。'; renderHistory(); }
+}
+function button(text, onclick, className) {
+  const el = node('button',text,className);
+  el.type = 'button';
+  el.onclick = onclick;
+  return el;
+}
+function renderHistory() {
+  const list = $('history');
+  list.replaceChildren();
+  const q = $('history-search').value.trim().toLowerCase();
+  const platform = $('history-platform').value;
+  const favOnly = $('history-fav').checked;
+  const rows = saved.list
+    .filter(entry => (!platform || entry.platform === platform) && (!favOnly || entry.fav) &&
+      (!q || `${entry.title || ''} ${entry.prompt || ''}`.toLowerCase().includes(q)))
+    .sort((a,b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  if (!rows.length) list.append(node('li', saved.list.length ? '条件に合う履歴がありません。' : 'まだ履歴がありません。気に入ったプロンプトを「履歴に保存」で残せます。','history-empty'));
+  for (const entry of rows) {
+    const li = node('li','','history-item');
+    const head = node('div','','history-head');
+    const star = button(entry.fav ? '★' : '☆', () => updateEntry(entry,{fav:!entry.fav}), 'star');
+    star.setAttribute('aria-label', entry.fav ? 'お気に入りを外す' : 'お気に入りにする');
+    star.setAttribute('aria-pressed', String(Boolean(entry.fav)));
+    const date = entry.createdAt ? new Date(entry.createdAt).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}) : '';
+    head.append(star, node('strong', entry.title || '無題'), node('small', [platformLabel[entry.platform], date].filter(Boolean).join(' · ')));
+    li.append(head);
+    if (entry.images?.length) {
+      const thumbs = node('div','','thumbs');
+      entry.images.forEach((img,index) => {
+        const wrap = node('div','','thumb');
+        const pic = node('img');
+        pic.src = saved.store.imageUrl(img);
+        pic.alt = img.name || `画像サンプル${index + 1}`;
+        pic.loading = 'lazy';
+        pic.tabIndex = 0;
+        pic.title = 'クリックで拡大／縮小';
+        const toggle = () => wrap.classList.toggle('large');
+        pic.onclick = toggle;
+        pic.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } };
+        const remove = button('×', () => removeImage(entry,index), 'thumb-remove');
+        remove.setAttribute('aria-label', `${pic.alt}を外す`);
+        wrap.append(pic, remove);
+        thumbs.append(wrap);
+      });
+      li.append(thumbs);
+    }
+    li.append(node('p', entry.prompt || '', 'history-text'));
+    const actions = node('div','','actions');
+    actions.append(button('開く', () => openEntry(entry)), button('コピー', () => copyText(entry.prompt || '')));
+    if (saved.store.images && (entry.images || []).length < MAX_IMAGES) {
+      const add = node('label','画像を追加','file-button');
+      const file = node('input');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.multiple = true;
+      file.onchange = () => addImages(entry, file.files);
+      add.append(file);
+      actions.append(add);
+    }
+    const del = button(saved.armed === entry.id ? 'もう一度押すと削除' : '削除', () => deleteEntry(entry), 'danger');
+    del.dataset.armed = String(saved.armed === entry.id);
+    actions.append(del);
+    li.append(actions);
     list.append(li);
   }
-  $('dup-char').disabled = !roster.currentId;
-  $('del-char').disabled = !roster.currentId || !roster.db;
 }
-function openCharacter(id) {
-  if (roster.dirty && roster.pendingOpen !== id) {
-    roster.pendingOpen = id;
-    $('status').textContent = '未保存の変更があります。もう一度クリックすると、変更を破棄して開きます。';
-    return;
-  }
-  roster.pendingOpen = null;
-  const c = roster.list.find(item => item.id === id);
-  if (!c) return;
-  roster.currentId = id;
-  roster.meta = {...blankMeta(), ...Object.fromEntries(Object.keys(blankMeta()).map(k => [k, typeof c[k] === 'string' ? c[k] : '']))};
-  renderMeta();
-  loadSettings(c.settings);
-  setDirty(false);
-  disarmDelete();
-  renderRoster();
-  $('card-panel').open = true;
-  $('status').textContent = `${c.name || '人物'}を開きました。`;
-}
-function startNew(copy) {
-  if (roster.dirty && !copy && roster.pendingOpen !== '__new') {
-    roster.pendingOpen = '__new';
-    $('status').textContent = '未保存の変更があります。もう一度クリックすると、変更を破棄して新しい人物を作ります。';
-    return;
-  }
-  roster.pendingOpen = null;
-  roster.currentId = null;
-  if (copy) {
-    roster.meta = {...roster.meta, name: roster.meta.name ? `${roster.meta.name}（コピー）` : '', file:'', number:''};
-  } else {
-    roster.meta = blankMeta();
-    loadSettings(defaults());
-  }
-  renderMeta();
-  setDirty(true);
-  disarmDelete();
-  renderRoster();
-  $('card-panel').open = true;
-  $('status').textContent = copy ? '複製しました。名前や番号を直して「名簿に保存」を押してください。' : '新しい人物です。入力して「名簿に保存」を押してください。';
-}
-function makeId() {
-  const m = roster.meta;
-  const base = m.group && m.sex && /^\d+$/.test(m.number) ? `${m.group}_${m.sex}${m.number.padStart(2,'0')}` : '';
-  if (base && !roster.list.some(c => c.id === base)) return base;
-  return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-}
-async function saveCharacter() {
-  if (!roster.db) { $('status').textContent = '名簿に接続できないため保存できません。'; return; }
-  if (roster.saving) return;
-  if (!roster.meta.name.trim()) { $('status').textContent = '名前を入れてから保存してください。'; return; }
-  roster.saving = true;
-  $('save-char').disabled = true;
-  const id = roster.currentId || makeId();
-  const body = {...roster.meta, settings: JSON.parse(JSON.stringify(state)), updatedAt: new Date().toISOString()};
-  try {
-    await roster.db.collection('characters').doc(id).set(body);
-    roster.currentId = id;
-    setDirty(false);
-    $('status').textContent = `${roster.meta.name}を名簿に保存しました。`;
-  } catch (e) {
-    $('status').textContent = e?.code === 'quota_exceeded' ? '名簿の保存容量がいっぱいです。不要な人物を削除してください。'
-      : e?.code === 'invalid_argument' ? 'このページでは名簿を書き換える権限がありません。' : '保存できませんでした。少し待ってからもう一度お試しください。';
-  } finally {
-    roster.saving = false;
-    $('save-char').disabled = false;
-    renderRoster();
-  }
-}
-function disarmDelete() {
-  roster.armedDelete = false;
-  $('del-char').dataset.armed = 'false';
-  $('del-char').textContent = '削除';
-}
-async function deleteCharacter() {
-  if (!roster.db || !roster.currentId) return;
-  if (!roster.armedDelete) {
-    roster.armedDelete = true;
-    $('del-char').dataset.armed = 'true';
-    $('del-char').textContent = 'もう一度押すと削除';
-    return;
-  }
-  const name = roster.meta.name;
-  try {
-    await roster.db.collection('characters').doc(roster.currentId).delete();
-    roster.currentId = null;
-    roster.meta = blankMeta();
-    renderMeta();
-    loadSettings(defaults());
-    setDirty(false);
-    $('status').textContent = `${name || '人物'}を名簿から削除しました。`;
-  } catch { $('status').textContent = '削除できませんでした。'; }
-  disarmDelete();
-  renderRoster();
-}
-$('new-char').onclick = () => startNew(false);
-$('dup-char').onclick = () => startNew(true);
-$('del-char').onclick = deleteCharacter;
-$('save-char').onclick = saveCharacter;
-for (const id of ['filter-group','filter-sex']) $(id).onchange = renderRoster;
-$('filter-text').oninput = renderRoster;
+for (const id of ['history-search','history-platform','history-fav']) $(id).addEventListener(id === 'history-search' ? 'input' : 'change', renderHistory);
 
 (async () => {
-  const use = window.claude && window.claude.use;
-  const db = use ? await window.claude.use('db') : null;
-  if (!db) { $('roster-state').textContent = '名簿に接続できません（保存は使えません）'; renderRoster(); return; }
-  roster.db = db;
-  const timer = setTimeout(() => { $('roster-state').textContent = '名簿にまだ接続できません…'; }, 10000);
-  db.collection('characters').onSnapshot(snap => {
-    if (!snap.metadata.fromCache) clearTimeout(timer);
-    roster.list = snap.docs.map(d => ({id:d.id, ...d.data()}));
-    $('roster-state').textContent = `${roster.list.length}人`;
-    renderRoster();
+  let store = await cloudStore().catch(() => null);
+  if (!store) {
+    store = localStore();
+    try { await store?.ready; } catch { store = null; }
+  }
+  saved.store = store;
+  if (!store) {
+    $('history-state').textContent = '保存できない環境です';
+    $('history-save').disabled = true;
+    renderHistory();
+    return;
+  }
+  $('history-where').textContent = store.kind === 'cloud'
+    ? 'Claudeのアカウントに保存されます。画像は1枚20MBまで、1件につき4枚まで。'
+    : 'このブラウザ内（IndexedDB）に保存されます。別の端末やブラウザとは共有されず、閲覧データを消すと消えます。画像は1件につき4枚まで。';
+  if (!store.images) {
+    $('history-images').closest('label').hidden = true;
+    $('history-where').textContent += ' このページでは画像を添付できません。';
+  }
+  const timer = setTimeout(() => { $('history-state').textContent = 'まだ読み込めていません…'; }, 10000);
+  store.subscribe((list,final) => {
+    if (final) clearTimeout(timer);
+    saved.list = list;
+    $('history-state').textContent = `${list.length}件`;
+    renderHistory();
   }, () => {
     clearTimeout(timer);
-    $('roster-state').textContent = '名簿を読み込めませんでした';
+    $('history-state').textContent = '履歴を読み込めませんでした';
   });
 })();
 
@@ -820,8 +889,6 @@ $('polish').onclick = async () => {
 };
 $('polish-stop').onclick = () => polishCtrl && polishCtrl.abort();
 
-renderMeta();
 render();
-quiet = true; update(); quiet = false;
-setDirty(false);
+update();
 

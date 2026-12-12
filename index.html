@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="キャラ名簿と画像生成プロンプト。GPT・Midjourney・Higgsfieldに対応。">
+<meta name="description" content="画像生成プロンプトを作り、気に入ったものを画像サンプル付きで履歴に保存。GPT・Midjourney・Higgsfieldに対応。">
 <title>キャラクタージェネレータ</title>
 <link rel="stylesheet" href="style.css">
 <script src="data.js" defer></script>
@@ -14,14 +14,18 @@
 <main class="shell">
   <div class="intro">
     <h1>キャラクタージェネレータ</h1>
-    <p>キャラ名簿に人物を保存し、GPT・Midjourney・Higgsfield向けの画像生成プロンプトを作成。</p>
+    <p>GPT・Midjourney・Higgsfield向けの画像生成プロンプトを作成し、気に入ったものを画像サンプル付きで履歴に残せます。</p>
   </div>
   <div class="layout">
     <form id="settings">
-      <details class="panel" id="card-panel">
-        <summary>人物カード <small id="card-name"></small> <span id="dirty"></span></summary>
-        <div id="meta" class="grid"></div>
-        <div class="actions"><button type="button" id="save-char" class="primary">名簿に保存</button></div>
+      <details class="panel" id="history-panel">
+        <summary>プロンプト履歴 <small id="history-state">読み込み中…</small></summary>
+        <div class="roster-tools">
+          <label>検索<input id="history-search" placeholder="タイトル・プロンプト"></label>
+          <label>出力先<select id="history-platform"><option value="">すべて</option><option value="gpt">GPT</option><option value="mid">Midjourney</option><option value="hf">Higgsfield</option></select></label>
+          <label class="check fav-filter"><input type="checkbox" id="history-fav"> お気に入りだけ</label>
+        </div>
+        <ul id="history" class="history-list" aria-label="保存したプロンプト"></ul>
       </details>
       <fieldset class="mode panel">
         <legend>描画タイプ</legend>
@@ -45,16 +49,6 @@
       <details class="panel" open><summary>衣装とアイテム</summary><div id="wardrobe" class="grid"></div><div id="items"></div><button type="button" id="add-item">＋ アイテムを追加</button></details>
       <details class="panel"><summary>構図・質感・仕上げ</summary><div id="finish" class="grid"></div></details>
       <details class="panel" open><summary>避けたい表現</summary><div id="negative" class="checks"></div><div id="negative-text"></div></details>
-      <details class="panel" id="roster-panel">
-        <summary>キャラ名簿 <small id="roster-state">名簿に接続中…</small></summary>
-        <div class="roster-tools">
-          <label>班<select id="filter-group"><option value="">すべて</option></select></label>
-          <label>性別<select id="filter-sex"><option value="">すべて</option><option value="G">女子</option><option value="B">男子</option></select></label>
-          <label>検索<input id="filter-text" placeholder="名前・メモ"></label>
-        </div>
-        <ul id="roster" class="roster-list" aria-label="キャラ一覧"></ul>
-        <div class="actions"><button type="button" id="new-char">＋ 新しい人物</button><button type="button" id="dup-char">複製</button><button type="button" id="del-char" class="danger">削除</button></div>
-      </details>
     </form>
     <aside class="panel output">
       <h2>プロンプト</h2>
@@ -64,6 +58,14 @@
       <div class="actions">
         <button id="copy" type="button" class="primary">コピー</button>
         <button id="regenerate" type="button">設定から再生成</button>
+      </div>
+      <div class="save" id="save-box">
+        <h3>履歴に保存</h3>
+        <label>タイトル（任意）<input id="history-title" maxlength="80" placeholder="例：夕方の逆光ポートレート"></label>
+        <label>画像サンプル（任意・4枚まで）<input id="history-images" type="file" accept="image/*" multiple></label>
+        <div id="history-preview" class="thumbs"></div>
+        <div class="actions"><button id="history-save" type="button" class="primary">履歴に保存</button></div>
+        <small id="history-where" class="hint"></small>
       </div>
       <div class="polish" id="polish-box" hidden>
         <h3>Claudeで仕上げ</h3>
