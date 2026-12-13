@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const defaults = () => ({
-  mode:'photo', purpose:choices.purpose[0], age:choices.age[2], platform:'gpt', language:'ja', nationality:'JP',
+  mode:'photo', purpose:'', age:choices.age[2], platform:'gpt', language:'ja', nationality:'JP',
   photoStyle:choices.photoStyle[0], artStyle:choices.artStyle[0],
   faces:[], items:[], overrides:{}, negativeText:{photo:'', art:''},
 });
@@ -11,6 +11,8 @@ function normalize(value) {
     if (!Object.hasOwn(result, key) && !fields.has(key)) continue;
     if (typeof item === 'string' || typeof item === 'boolean') result[key] = item;
   }
+  // 旧「用途：ブロマイド」はスタイルへ移動したため、用途は指定なしに読み替える
+  if (typeof result.purpose === 'string' && result.purpose.startsWith('ブロマイド|')) result.purpose = '';
   for (const [key, keys] of [['faces',['part','trait','text','pin']],['items',['slot','variant','name','color','material','pattern','fit','wear']]]) {
     result[key] = Array.isArray(value[key]) ? value[key].filter(row => row && typeof row === 'object').slice(0,100).map(row =>
       Object.fromEntries(keys.filter(k => typeof row[k] === 'string' || typeof row[k] === 'boolean').map(k => [k,row[k]]))) : [];
@@ -185,8 +187,8 @@ function renderRows() {
   });
 }
 function purposeKey(s) {
-  if (s.purpose === choices.purpose[1]) return 'sheet';
-  if (s.purpose === choices.purpose[2]) return 'icon';
+  if (s.purpose === choices.purpose[0]) return 'sheet';
+  if (s.purpose === choices.purpose[1]) return 'icon';
   return usagePresets.find(preset => preset.option === s.purpose)?.key || 'portrait';
 }
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
@@ -263,14 +265,15 @@ function render() {
   document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
 
   const profile = $('profile');
-  const purposeControl = select(profile,'purpose','画像の用途','purpose',{required:true,refresh:true});
-  const purposeGroups = [['基本',choices.purpose.slice(0,3)]];
+  const photo = state.mode === 'photo';
+  const purposeControl = select(profile,'purpose','画像の用途','purpose',{refresh:true});
+  const purposeGroups = [['基本',choices.purpose.slice(0,2)]];
   for (const preset of usagePresets) {
     const group = purposeGroups.find(([name]) => name === preset.group);
     if (group) group[1].push(preset.option);
     else purposeGroups.push([preset.group,[preset.option]]);
   }
-  purposeControl.replaceChildren(...purposeGroups.map(([name,items]) => {
+  purposeControl.replaceChildren(new Option('指定なし',''),...purposeGroups.map(([name,items]) => {
     const group = document.createElement('optgroup');
     group.label = name;
     group.append(...items.map(item => new Option(item.split('|')[0], item)));
@@ -281,6 +284,8 @@ function render() {
   hint(toneControl,'色の扱い。「用途に合わせる」なら用途ごとのおすすめの色がプロンプトに入る。シルエットやピクセルアートは「構図・質感・仕上げ」のスタイルから選ぶ。');
   select(profile,'age','年齢帯');
   select(profile,'gender','性別表現');
+  select(profile,'build','体形');
+  select(profile,photo?'photoBody':'artBody',photo?'体の比率・体格の補足':'頭身');
   input(profile,'occupation','職業・立場');
   field(profile,state,'nationality','国籍（Ctrl / ⌘ で複数選択）',countryList,{multiple:true,required:true,wide:true});
   field(profile,state,'includeNationality','国籍をプロンプトに含める',null,{check:true});
@@ -336,12 +341,9 @@ function render() {
   field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
 
   const finish = $('finish');
-  const photo = state.mode === 'photo';
   select(finish,photo?'photoStyle':'artStyle','スタイル',photo?'photoStyle':'artStyle',{required:true});
   select(finish,'lineWidth','線の太さ（イラストのみ）','lineWidth',{disabled:photo});
   select(finish,'linePressure','筆圧（イラストのみ）','linePressure',{disabled:photo});
-  select(finish,'build','体形');
-  select(finish,photo?'photoBody':'artBody',photo?'体の比率・体格の補足':'頭身');
   select(finish,'framing',purposeKey(state) === 'sheet' ? '追加カットのトリミング' : '人物のトリミング');
   select(finish,'placement',purposeKey(state) === 'sheet' ? '追加カット内の人物位置' : '画面内の人物位置');
   select(finish,'subjectScale','画面内の人物の大きさ');
@@ -415,12 +417,16 @@ function build(s) {
   const medium = detailedArt ? pair(
     `緻密な半写実デジタルイラスト。写実寄りの人体構造と、${isLineless(s) ? '輪郭線を使わない色面' : s.lineWidth ? '手描きの輪郭線' : '手描きの細い輪郭線'}、重ね塗りの陰影、髪や布の細かな筆致が見える描画。`,
     `Intricate hand-drawn semi-realistic digital illustration, realistic anatomy, ${isLineless(s) ? 'no outlines, forms built from color' : s.lineWidth ? 'hand-drawn contours' : 'fine drawn contours'}, layered painted shadows, visible painted strokes in individual hair strands and fabric folds.`
+  ) : base?.startsWith('ブロマイド|') ? (s.mode === 'photo'
+    ? (s.negativeSpace ? pair('ブロマイド写真。自然なポーズ。','Bromide portrait photograph, relaxed pose.') :
+      pair('ブロマイド写真。自然なポーズで、視線の先に余白を取る。','Bromide portrait photograph, relaxed pose, breathing room in the direction of the gaze.'))
+    : (s.negativeSpace ? pair('ブロマイド風のイラスト。自然なポーズ。','Bromide-style character portrait illustration, relaxed pose.') :
+      pair('ブロマイド風のイラスト。自然なポーズで、視線の先に余白を取る。','Bromide-style character portrait illustration, relaxed pose, breathing room in the direction of the gaze.'))
   ) : value(base);
   const shape = s.mode === 'photo' ? s.photoBody : s.artBody;
   const purpose = purposeKey(s);
   const purposeDescriptions = {
-    portrait:s.negativeSpace ? pair('ブロマイド。自然なポーズ。','Bromide portrait, relaxed pose.') :
-      pair('ブロマイド。自然なポーズで、視線の先に余白を取る。','Bromide portrait, relaxed pose, breathing room in the direction of the gaze.'),
+    portrait:'',
     sheet:pair('全身の正面・側面・背面と顔アップを無地背景に並べたキャラクター設定シート。同じ髪型・衣装・頭身を各ビューに反映。','Character reference sheet with full-body front, side and back views and a face close-up on a plain background. Preserve hairstyle, clothes and proportions in each view.'),
     icon:s.placement || s.subjectScale || s.negativeSpace ? pair('人物アイコン。','Character avatar.') :
       s.framing ? pair('人物を中央に配置したアイコン。','Centered character avatar.') :
