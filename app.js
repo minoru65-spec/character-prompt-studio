@@ -23,7 +23,7 @@ function normalize(value) {
   }
   return result;
 }
-const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime grimeArea skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
+const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
@@ -359,8 +359,6 @@ function render() {
   select(finish,'negativeSpace','余白の位置');
   field(finish,state,'cameraAngle',photo ? 'カメラの高さ・アングル' : '視点の高さ・アングル',cameraOptions('cameraAngle'));
   field(finish,state,'cameraLens',photo ? 'レンズ（35mm判換算）' : 'レンズ風の遠近感',cameraOptions('cameraLens'));
-  select(finish,'grime','清潔感・汚れ');
-  input(finish,'grimeArea','汚れ・着用感の部位','例：靴のつま先だけ');
   select(finish,'blur','ぼかし効果','blur',{negatives:true});
   select(finish,'mood','光の当たり方');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
@@ -384,6 +382,7 @@ function render() {
   select(expression,'expression','表情');
   select(expression,'expressionIntensity','表情の強さ');
   select(expression,'gesture','しぐさ');
+  select(expression,'grime','清潔感・汚れ');
   field(expression,state,'expressionNote','目線・表情・しぐさの補足',null,{wide:true,placeholder:'例：喜怒哀楽の4表情を並べる'});
   select($('size'),'ratio','縦横比');
   select($('size'),'resolution','希望解像度');
@@ -504,6 +503,7 @@ function build(s) {
     describe(pair('目線','gaze'),value(s.gaze)),
     describe(pair('表情','expression'),join([value(s.expression),value(s.expressionIntensity)])),
     describe(pair('しぐさ','gesture'),value(s.gesture)),
+    describe(pair('清潔感・汚れ','wear and dirt'),value(s.grime)),
     s.expressionNote,
   ];
   const finish = [
@@ -513,7 +513,6 @@ function build(s) {
     describe(purpose === 'sheet' ? pair('追加カット内の配置','additional view composition') :
       pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
     value(s.mood),
-    s.grime && describe(pair('清潔感・汚れ','wear and dirt'),join([value(s.grime),s.grimeArea])),
     value(s.blur),s.shotNote,
     describe(pair('仕上げ効果','finish effect'),value(s.finishEffect)),
     [2,5,6,7,8,9,10].some(index => s.finishEffect === choices.finishEffect[index]) &&
