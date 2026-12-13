@@ -131,6 +131,24 @@ choices.artStyle.push(
   'ペン画|pen and ink drawing with fine linework, hatching and cross-hatching',
 );
 choices.finishEffect.push('スクリーントーン|manga screentone shading with fine dot-pattern tone sheets');
+// イラストのスタイルのうち、画材に依存せず実写でも成立するもの（時代・世界観・構図・加工）を実写用に言い換えて追加
+choices.photoStyle.push(
+  'POPアート|pop-art styled photograph with bold flat saturated color blocking, graphic backdrop and hard high-contrast lighting',
+  'シルエット|silhouette photograph, backlit subject rendered as a solid dark shape against a bright background',
+  'ヴィクトリア朝|Victorian-era styled photograph with period costume and props, ornate interior and muted antique tones',
+  'スチームパンク風|steampunk styled photograph with brass, gears, leather and Victorian industrial props, sepia-tinted grade',
+  'アールデコ風|Art Deco styled photograph with a geometric symmetrical set, gold and black accents and 1920s glamour lighting',
+  'サイケデリック風|psychedelic photograph with swirling colored light projections and vivid saturated neon colors',
+  'アメリカンダイナー|1950s American diner retro photograph, chrome, pastel and cherry-red colors, vintage advertising look',
+  'バウハウス風|Bauhaus-inspired photograph with primary colors, simple geometric set pieces and a clean modernist composition',
+  'ビンテージポスター風|vintage advertising photograph with aged print texture and a limited muted palette',
+  'シアノタイプ風|cyanotype photographic print, Prussian blue and white monochrome with sun-print texture',
+  'バイオパンク風|biopunk styled photograph with organic biotech props, glowing fluids and living-machine set dressing',
+  'シュルレアリスム|surreal photograph with dreamlike, illogical staging rendered photorealistically',
+  'ミニマム|minimalist photograph with very few elements, ample negative space and a restrained palette',
+  'コラージュ風|photo collage of cut and layered photographic fragments with mixed-media textures',
+  'グリッチアート風|glitch art photograph with digital distortion, RGB channel shifts, pixel sorting and scanline artifacts',
+);
 // カラー表現。未選択なら用途プリセットの推奨値を使う。
 choices.colorTone = [
   'フルカラー|full natural color palette',
