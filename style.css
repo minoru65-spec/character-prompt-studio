@@ -89,3 +89,4 @@ summary small{color:var(--muted);font-size:.8rem;font-weight:400;margin-left:.4r
 @media(max-width:520px){.roster-tools{grid-template-columns:1fr}}
 .face-panel{border:2px solid var(--accent)}
 .face-panel #add-face{width:100%;margin-top:.5rem}
+.face-panel h3.sub{font-size:.92rem;margin-top:1rem;color:var(--accent)}
