@@ -313,9 +313,12 @@ function render() {
   select($('size'),'ratio','縦横比');
   select($('size'),'resolution','希望解像度');
 
-  field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney'],['hf','Higgsfield']],{required:true,refresh:true});
+  field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney'],['hf','Higgsfield'],['muse','Muse（Meta AI）']],{required:true,refresh:true});
   if (state.platform === 'hf') {}
-  else if (state.platform === 'gpt') field($('format'),state,'language','出力言語',[['ja','日本語'],['en','English']],{required:true});
+  else if (state.platform === 'gpt' || state.platform === 'muse') {
+    const languageControl = field($('format'),state,'language','出力言語',[['ja','日本語'],['en','English']],{required:true});
+    if (state.platform === 'muse') hint(languageControl,'Meta AIの画像生成モデル「Muse Image」向け。会話のような自然な文章で指示するモデル。日本語に対応しているかは未確認のため、うまく出ないときは English を選ぶ。');
+  }
   else {
     const settings = $('format');
     const enabled = state.midEnabled !== false;
@@ -481,6 +484,9 @@ function build(s) {
   if (detailedArt) exclusions.push(pair('実写写真の質感・カメラで撮影したような描写','avoid photographic rendering'));
   if (custom) exclusions.push(en ? `avoid ${custom}` : custom);
   if (exclusions.length) lines.push(describe(pair('避けたい表現','Constraints'),join(exclusions)));
+  if (s.platform === 'muse') {
+    return {prompt:lines.map(line => /[.!?。]$/.test(line) ? line : line + (en ? '.' : '。')).join(en ? ' ' : ''),warnings};
+  }
   if (s.platform === 'hf') {
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
     return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings};
@@ -578,7 +584,7 @@ $('copy').onclick = async () => {
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const saved = {store:null, list:[], saving:false, armed:null, pending:[]};
-const platformLabel = {gpt:'GPT', mid:'Midjourney', hf:'Higgsfield'};
+const platformLabel = {gpt:'GPT', mid:'Midjourney', hf:'Higgsfield', muse:'Muse'};
 const newId = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const plain = value => JSON.parse(JSON.stringify(value));
 function errorText(e) {
@@ -842,7 +848,7 @@ for (const id of ['history-search','history-platform','history-fav']) $(id).addE
 
 // ---------- Claudeで仕上げ ----------
 let sample = null, polishCtrl = null;
-const platformNames = {gpt:'ChatGPT image generation (GPT Image)', mid:'Midjourney', hf:'Higgsfield (image and video models such as Soul and Seedance)'};
+const platformNames = {gpt:'ChatGPT image generation (GPT Image)', mid:'Midjourney', hf:'Higgsfield (image and video models such as Soul and Seedance)', muse:'Meta Muse Image (Meta AI)'};
 (async () => {
   if (!(window.claude && window.claude.use)) return;
   sample = await window.claude.use('sample');
@@ -853,7 +859,7 @@ $('polish').onclick = async () => {
   const draft = $('result').value.trim();
   if (!draft) { $('status').textContent = 'プロンプトが空です。'; return; }
   const p = state.platform;
-  const lang = p === 'gpt' && state.language === 'ja' ? 'Japanese' : 'English';
+  const lang = (p === 'gpt' || p === 'muse') && state.language === 'ja' ? 'Japanese' : 'English';
   const extra = $('polish-note').value.trim();
   const instructions = [
     `You refine image-generation prompts for ${platformNames[p] || platformNames.gpt}.`,
@@ -862,6 +868,7 @@ $('polish').onclick = async () => {
     p === 'mid' ? 'Keep the final Midjourney parameter line (--ar, --no, --stylize and so on) exactly as given, as the last line.' : '',
     p === 'hf' ? 'Write it as one flowing paragraph and end with the aspect ratio, for example "Aspect ratio: 9:16."' : '',
     p === 'gpt' ? 'Put the things to avoid in a short final sentence.' : '',
+    p === 'muse' ? 'Write it as plain, conversational sentences in one paragraph, be specific about where things are placed in the frame, mention the aspect ratio, and put the things to avoid in a short final sentence.' : '',
     extra ? `Extra request from the user (apply it unless it contradicts the details): ${extra}` : '',
     'Output only the finished prompt, with no explanation, heading or quotation marks.',
     '', 'Draft:', draft,
