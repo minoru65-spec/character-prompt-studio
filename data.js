@@ -304,7 +304,35 @@ const wardrobeStyles = {
   ],
   '部活|school club attire': [['',['吹奏楽部|school brass band uniform','美術部（エプロン）|art club apron over the school uniform','運動部のジャージ|school sports team track suit']]],
 };
+// 制服・カジュアルのトップス／ボトムス（[グループ名, [選択肢]]）
+const wardrobeParts = {
+  '学生の制服|school uniform': {
+    top: [
+      ['ブレザー',['紺のブレザー|navy school blazer','黒のブレザー|black school blazer','グレーのブレザー|gray school blazer','焦げ茶のブレザー|dark brown school blazer','チェック柄のブレザー|plaid school blazer']],
+      ['セーラー服',['紺のセーラー服（白ライン）|navy sailor top with white collar stripes','白のセーラー服（夏）|white short-sleeve summer sailor top','黒のセーラー服|black sailor top','セーラー服＋赤いスカーフ|sailor top with a red neckerchief']],
+      ['学ラン・詰襟',['黒の学ラン|black stand-collar gakuran jacket','紺の詰襟|navy stand-collar school jacket','白の夏用詰襟|white summer stand-collar jacket']],
+      ['シャツ・ニット',['白シャツ＋ネクタイ|white long-sleeve shirt with a school tie','白ブラウス＋リボン|white long-sleeve blouse with a ribbon bow','白の半袖シャツ|white short-sleeve school shirt','半袖の開襟シャツ|white short-sleeve open-collar shirt','ニットベスト|knit school vest over a white shirt','Vネックセーター|V-neck school sweater over a white shirt','カーディガン|school cardigan over a white shirt','ポロシャツ（夏服）|white polo shirt summer uniform']],
+    ],
+    bottom: [
+      ['スカート',['紺のプリーツスカート|navy pleated skirt','グレーのプリーツスカート|gray pleated skirt','黒のプリーツスカート|black pleated skirt','紺系チェックのスカート|navy plaid pleated skirt','赤系チェックのスカート|red plaid pleated skirt','ベージュのスカート|beige pleated skirt','膝下丈のスカート|below-the-knee pleated skirt','短めのスカート|short pleated skirt']],
+      ['ズボン',['黒のスラックス|black school trousers','紺のスラックス|navy school slacks','グレーのスラックス|gray school slacks','チェック柄のスラックス|plaid school slacks']],
+    ],
+  },
+  'カジュアル|casual outfit': {
+    top: [
+      ['Tシャツ・カットソー',['白の無地Tシャツ|plain white T-shirt','黒の無地Tシャツ|plain black T-shirt','プリントTシャツ|graphic print T-shirt','ボーダーのカットソー|striped long-sleeve top','タンクトップ|tank top','クロップド丈トップス|cropped top']],
+      ['シャツ・ブラウス',['白シャツ|white button-up shirt','デニムシャツ|denim shirt','チェックのネルシャツ|plaid flannel shirt','オーバーサイズシャツ|oversized button-up shirt','フリルのブラウス|frilled blouse']],
+      ['ニット・スウェット',['ケーブルニット|cable-knit sweater','タートルネック|turtleneck sweater','カーディガン|cardigan over a T-shirt','スウェット|crewneck sweatshirt','パーカー|pullover hoodie']],
+      ['アウター',['デニムジャケット|denim jacket over a T-shirt','ライダースジャケット|leather biker jacket over a T-shirt','MA-1|MA-1 bomber jacket over a T-shirt','トレンチコート|trench coat','ダッフルコート|duffle coat','ダウンジャケット|puffer down jacket','マウンテンパーカー|mountain parka']],
+    ],
+    bottom: [
+      ['パンツ',['ブルーデニム|blue jeans','黒のスキニーパンツ|black skinny jeans','ワイドデニム|wide-leg jeans','チノパン|chino pants','カーゴパンツ|cargo pants','スウェットパンツ|sweatpants','ワイドスラックス|wide-leg slacks','ショートパンツ|shorts','デニムショーツ|denim shorts']],
+      ['スカート',['デニムスカート|denim skirt','プリーツのミディスカート|pleated midi skirt','フレアスカート|flared skirt','タイトスカート|fitted pencil skirt','ミニスカート|mini skirt','ロングスカート|long maxi skirt']],
+    ],
+  },
+};
 const styleList = category => (wardrobeStyles[category] || []).flatMap(([,items]) => items);
+const partList = (category,part) => (wardrobeParts[category]?.[part] || []).flatMap(([,items]) => items);
 // Midjourneyのモデル（--v / --niji）
 choices.midVersion = ['V8.2（最新・既定）|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
 const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';

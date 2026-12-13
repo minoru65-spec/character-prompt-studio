@@ -33,7 +33,7 @@ const midNumbers = [
   ['weird','意外性',3000,0],
   ['seed','シード',4294967295,0],
 ];
-for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw','midVersion','wardrobeStyle']) fields.add(key);
+for (const key of ['schoolPreset','schoolBag','finishEffect','inkOne','inkTwo','midEnabled','midAspect','midNo','midRaw','midVersion','wardrobeStyle','wardrobeTop','wardrobeBottom']) fields.add(key);
 for (const [flag] of midNumbers) {
   fields.add(`mid-${flag}`);
   fields.add(`value-${flag}`);
@@ -302,9 +302,8 @@ function render() {
 
   const wardrobe = $('wardrobe');
   select(wardrobe,'wardrobe','服装カテゴリ','wardrobe',{refresh:true});
-  if (wardrobeStyles[state.wardrobe]) {
-    const control = field(wardrobe,state,'wardrobeStyle','スタイル',fixedOptions(styleList(state.wardrobe)));
-    const groups = wardrobeStyles[state.wardrobe];
+  const groupedField = (key,label,groups) => {
+    const control = field(wardrobe,state,key,label,fixedOptions(groups.flatMap(([,items]) => items)));
     if (groups.some(([name]) => name)) {
       const current = control.value;
       control.replaceChildren(new Option('指定なし',''), ...groups.map(([name,items]) => {
@@ -315,11 +314,23 @@ function render() {
       }));
       control.value = current;
     }
-  }
+    return control;
+  };
+  if (wardrobeStyles[state.wardrobe]) groupedField('wardrobeStyle','スタイル',wardrobeStyles[state.wardrobe]);
+  const parts = wardrobeParts[state.wardrobe];
+  const school = state.wardrobe === choices.wardrobe[0];
+  const partFields = () => {
+    groupedField('wardrobeTop','トップス',parts.top);
+    groupedField('wardrobeBottom','ボトムス',parts.bottom);
+  };
+  if (parts && !school) partFields();
   select(wardrobe,'season','季節');
   if (state.wardrobe === choices.wardrobe[0]) {
     select(wardrobe,'schoolPreset','コトワザ学園の制服','schoolPreset',{refresh:true});
-    if (!state.schoolPreset) select(wardrobe,'uniform','制服の種類');
+    if (!state.schoolPreset) {
+      select(wardrobe,'uniform','制服の種類');
+      partFields();
+    }
     field(wardrobe,state,'schoolBag','通学かばん（紺のバッグかリュック・チャーム付き）',null,{check:true});
   }
   field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
@@ -440,6 +451,10 @@ function build(s) {
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? value(s.schoolPreset) :
       s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) :
       styleList(s.wardrobe).includes(s.wardrobeStyle) ? value(s.wardrobeStyle) : value(s.wardrobe),
+    ...(s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? [] : [
+      partList(s.wardrobe,'top').includes(s.wardrobeTop) ? describe(pair('トップス','top'),value(s.wardrobeTop)) : '',
+      partList(s.wardrobe,'bottom').includes(s.wardrobeBottom) ? describe(pair('ボトムス','bottom'),value(s.wardrobeBottom)) : '',
+    ]),
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? '' : value(s.season),
     s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
     s.wardrobeNote,
