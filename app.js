@@ -26,6 +26,7 @@ for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle'
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
+for (const key of ['irisSize','irisColor','irisShine','lashes','eyeBags','makeup']) fields.add(key);
 const midNumbers = [
   ['stylize','作風の強さ',1000,100],
   ['chaos','構図や案のばらつき',100,0],
@@ -164,7 +165,7 @@ const isLineless = s => s.mode === 'art' && s.lineWidth === choices.lineWidth.at
 function conflicts(s,key) {
   const custom = s.negativeText[s.mode] || '';
   if (key === 'outline') return isLineless(s);
-  if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1);
+  if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1) || s.irisColor === choices.irisColor.at(-1);
   if (key === 'blurFace') return s.blur === choices.blur.at(-1);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
   if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(s.shotNote || '');
@@ -212,7 +213,7 @@ function renderNegatives() {
   }
 }
 function render() {
-  for (const id of ['profile','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
+  for (const id of ['profile','eyes','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
   document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
@@ -244,14 +245,22 @@ function render() {
   input(profile,'location','居住地');
   input(profile,'profileNote','人物の補足・言語など');
 
+  const eyes = $('eyes');
+  select(eyes,'irisSize','瞳の大きさ');
+  select(eyes,'irisColor','瞳の色（裸眼）','irisColor',{negatives:true});
+  select(eyes,'irisShine','瞳のハイライト');
+  select(eyes,'lenses','カラコン','lenses',{negatives:true});
+  select(eyes,'lensEdge','カラコンのフチ');
+  input(eyes,'lensNote','カラコンの左右の色・発色');
+  select(eyes,'lashes','まつげ');
+  select(eyes,'eyeBags','涙袋');
+  hint(select(eyes,'makeup','化粧'),'英語で出力するときは、ヤマンバ・宝塚風などの名前に加えてメイクの特徴も具体的に書き添える。');
+
   const appearance = $('appearance');
   select(appearance,'skin','肌の質感・ダメージ');
   select(appearance,'damage','肌の特徴の強さ');
   input(appearance,'skinArea','肌の特徴の部位','例：左頬');
   if (state.mode === 'art') input(appearance,'artSkin','肌の特徴の描き方','例：薄い色面で表現');
-  select(appearance,'lenses','カラコン','lenses',{negatives:true});
-  select(appearance,'lensEdge','カラコンのフチ');
-  input(appearance,'lensNote','左右の色・発色');
   select(appearance,'hairstyle','髪型');
   select(appearance,'bangs','前髪');
   select(appearance,'dye','ヘアカラー加工');
@@ -386,7 +395,11 @@ function build(s) {
   const details = [
     ...faces,
     s.skin && describe(pair('肌','skin'),join([value(s.skin),value(s.damage),s.skinArea,s.mode === 'art' && s.artSkin])),
-    describe(pair('瞳','eyes'),join([value(s.lenses),value(s.lensEdge),s.lensNote])),
+    describe(pair('瞳','eyes'),join([value(s.irisSize),value(s.irisColor),value(s.irisShine)])),
+    describe(pair('カラコン','contact lenses'),join([value(s.lenses),value(s.lensEdge),s.lensNote])),
+    describe(pair('まつげ','eyelashes'),value(s.lashes)),
+    describe(pair('涙袋','under-eye bags'),value(s.eyeBags)),
+    describe(pair('化粧','makeup'),value(s.makeup)),
     describe(pair('髪','hair'),join([value(s.hairstyle),value(s.bangs),value(s.dye),value(s.hairColor),s.hairNote])),
   ];
   const clothes = [
@@ -440,6 +453,8 @@ function build(s) {
   warnings.push(...usageConflicts(s));
   if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
   if (isLineless(s) && ['漫画','セル画風','少女漫画（昭和時代）','少女漫画（BL風）','浮世絵風','POPアート'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
+  if (s.irisColor && s.lenses && s.lenses !== choices.lenses[0]) warnings.push('瞳の色（裸眼）とカラコンの色が両方指定されています');
+  if (s.makeup === choices.makeup[0] && [choices.lashes[2],choices.lashes[3]].includes(s.lashes)) warnings.push(`化粧「すっぴん」とまつげ「${s.lashes.split('|')[0]}」が競合しています`);
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
