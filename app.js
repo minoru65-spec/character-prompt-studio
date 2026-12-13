@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const defaults = () => ({
-  mode:'photo', purpose:choices.purpose[0], age:choices.age[2], platform:'gpt', language:'ja',
+  mode:'photo', purpose:choices.purpose[0], age:choices.age[2], platform:'gpt', language:'ja', nationality:'JP',
   photoStyle:choices.photoStyle[0], artStyle:choices.artStyle[0],
   faces:[], items:[], overrides:{}, negativeText:{photo:'', art:''},
 });
@@ -122,15 +122,59 @@ function listRows(id, rows, draw) {
     group.append(card);
   }
 }
-function renderRows() {
-  listRows('faces',state.faces,(grid,row) => {
-    field(grid,row,'part','パーツ',fixedOptions(choices.face),{refresh:true});
-    const traits = faceTraits[row.part] ? [...faceTraitCommon,...faceTraits[row.part]] : [...choices.faceTrait];
-    if (row.trait && !traits.includes(row.trait)) traits.push(row.trait);
-    field(grid,row,'trait','特徴候補',fixedOptions(traits));
-    field(grid,row,'text','具体的な特徴',null,{wide:true,placeholder:'例：左眉尻に小さな切れ目 / a small notch in the left eyebrow'});
-    field(grid,row,'pin','人物の特徴として優先する',null,{check:true});
+// 顔のパーツ：部位ごとに同列の折りたたみ項目。開閉状態は再描画しても保つ。
+const openParts = new Set();
+const shown = (...values) => values.filter(Boolean).map(v => String(v).split('|')[0]).join('・');
+function partBox(parent,key,label,summary,draw) {
+  const box = document.createElement('details');
+  box.className = 'part';
+  box.open = openParts.has(key);
+  box.ontoggle = () => { if (box.open) openParts.add(key); else openParts.delete(key); };
+  const head = node('summary',label);
+  const note = node('small',summary());
+  head.append(note);
+  const grid = node('div','','grid');
+  box.append(head,grid);
+  draw(grid);
+  for (const type of ['change','input']) box.addEventListener(type,() => { note.textContent = summary(); });
+  parent.append(box);
+}
+function renderFaces() {
+  const group = $('faces');
+  group.replaceChildren();
+  const partRow = part => {
+    let row = state.faces.find(item => item.part === part);
+    if (!row) { row = {part}; state.faces.push(row); }
+    return row;
+  };
+  const standard = part => {
+    const row = partRow(part);
+    partBox(group,part,part.split('|')[0],() => shown(row.trait,row.text,row.pin && '優先'),grid => {
+      const traits = [...faceTraitCommon,...(faceTraits[part] || [])];
+      if (row.trait && !traits.includes(row.trait)) traits.push(row.trait);
+      field(grid,row,'trait','特徴候補',fixedOptions(traits));
+      field(grid,row,'text','具体的な特徴',null,{placeholder:'例：左眉尻に小さな切れ目'});
+      field(grid,row,'pin','人物の特徴として優先する',null,{check:true});
+    });
+  };
+  const eyeIndex = choices.face.findIndex(part => part.startsWith('まぶた|')) + 1;
+  for (const part of choices.face.slice(0,eyeIndex)) standard(part);
+  partBox(group,'iris','瞳',() => shown(state.irisSize,state.irisColor,state.irisShine,state.lenses && state.lenses !== choices.lenses[0] && 'カラコン'),grid => {
+    select(grid,'irisSize','大きさ');
+    select(grid,'irisColor','色（裸眼）','irisColor',{negatives:true});
+    select(grid,'irisShine','ハイライト');
+    select(grid,'lenses','カラコン','lenses',{negatives:true});
+    select(grid,'lensEdge','カラコンのフチ');
+    input(grid,'lensNote','カラコンの左右の色・発色');
   });
+  partBox(group,'lashes','まつげ',() => shown(state.lashes),grid => select(grid,'lashes','まつげ'));
+  partBox(group,'eyeBags','涙袋',() => shown(state.eyeBags),grid => select(grid,'eyeBags','涙袋'));
+  for (const part of choices.face.slice(eyeIndex)) standard(part);
+  partBox(group,'makeup','化粧',() => shown(state.makeup),grid => {
+    hint(select(grid,'makeup','化粧'),'英語で出力するときは、ヤマンバ・宝塚風などの名前に加えてメイクの特徴も具体的に書き添える。');
+  });
+}
+function renderRows() {
   listRows('items',state.items,(grid,row) => {
     field(grid,row,'slot','アイテムの種類',fixedOptions(choices.garment),{refresh:true});
     if (itemVariants[row.slot]) field(grid,row,'variant','種類',fixedOptions(itemVariants[row.slot]));
@@ -213,7 +257,7 @@ function renderNegatives() {
   }
 }
 function render() {
-  for (const id of ['profile','eyes','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
+  for (const id of ['profile','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
   document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
@@ -244,17 +288,6 @@ function render() {
   input(profile,'raised','育った場所');
   input(profile,'location','居住地');
   input(profile,'profileNote','人物の補足・言語など');
-
-  const eyes = $('eyes');
-  select(eyes,'irisSize','瞳の大きさ');
-  select(eyes,'irisColor','瞳の色（裸眼）','irisColor',{negatives:true});
-  select(eyes,'irisShine','瞳のハイライト');
-  select(eyes,'lenses','カラコン','lenses',{negatives:true});
-  select(eyes,'lensEdge','カラコンのフチ');
-  input(eyes,'lensNote','カラコンの左右の色・発色');
-  select(eyes,'lashes','まつげ');
-  select(eyes,'eyeBags','涙袋');
-  hint(select(eyes,'makeup','化粧'),'英語で出力するときは、ヤマンバ・宝塚風などの名前に加えてメイクの特徴も具体的に書き添える。');
 
   const appearance = $('appearance');
   select(appearance,'skin','肌の質感・ダメージ');
@@ -351,6 +384,7 @@ function render() {
   }
 
   field($('negative-text'),state.negativeText,state.mode,'避けたい表現を追加（自由入力）',null,{placeholder:'例：背景の看板やポスターを避ける'});
+  renderFaces();
   renderRows();
   renderNegatives();
 }
@@ -563,7 +597,7 @@ for (const radio of document.querySelectorAll('input[name=mode]')) {
 for (const radio of document.querySelectorAll('input[name=deform]')) {
   radio.onchange = () => { state.deform = radio.value; update(); };
 }
-for (const [button,key] of [['add-face','faces'],['add-item','items']]) {
+for (const [button,key] of [['add-item','items']]) {
   $(button).onclick = () => {
     state[key].push({});
     renderRows();
