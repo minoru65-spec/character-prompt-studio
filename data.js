@@ -34,8 +34,6 @@ const choices = {
   ],
   hairstyle: ['ベリーショート|very short cropped hair','ショート|short hair','ピクシーカット|pixie cut','前下がりボブ|angled bob','切りっぱなしボブ|blunt bob','ミディアムレイヤー|medium-length layered hair','肩までのウェーブ|shoulder-length wavy hair','ロングストレート|long straight hair','ロングカール|long curly hair','ポニーテール|ponytail','ツインテール|twin tails','三つ編み|braided hair','お団子|hair in a bun','ハーフアップ|half-up hairstyle','センターパート|center-parted hair','サイドパート|side-parted hair','刈り上げ|undercut','坊主|buzz cut'],
   bangs: ['前髪なし|no bangs','ぱっつん|straight blunt bangs','シースルーバング|wispy see-through bangs','斜め流し|side-swept bangs','カーテンバング|curtain bangs'],
-  gaze: ['カメラ・鑑賞者を見る|looking directly at the viewer','画面左を見る|looking toward the left side of the image','画面右を見る|looking toward the right side of the image','上を見る|looking upward','伏し目|eyes cast downward','遠くを見る|gazing into the distance','目を閉じる|eyes closed'],
-  expression: ['無表情|neutral expression','控えめな微笑み|subtle closed-mouth smile','歯を見せて笑う|open smile showing teeth','大笑い|laughing openly','照れ笑い|bashful smile','真剣|serious expression','困惑|puzzled expression','驚き|surprised expression','悲しげ|sad expression','不機嫌|slightly annoyed expression','怒り|angry expression'],
   blur: ['なし|crisp image without blur','弱い背景ぼけ|subtle background blur, face in sharp focus','強い背景ぼけ|strong background blur, face in sharp focus','前景ぼけ|soft foreground blur, subject in focus','動きぶれ|localized motion blur'],
   grime: ['清潔|clean and well kept','軽い着用感|slight signs of wear','汗|sweat','ほこり|dust','泥汚れ|mud stains','強い汚れ|heavy grime'],
   skin: ['自然な質感|natural skin texture','毛穴|subtle visible pores','乾燥|dry skin texture','赤み|mild redness','日焼け|sun-tanned skin','そばかす|freckles','ニキビ|a few red acne pimples','ニキビ跡|acne scars with slight redness and shallow marks','ほくろ|a small mole','古い傷跡|faint healed scars','擦り傷|minor abrasions'],
@@ -59,21 +57,50 @@ const choices = {
   pattern: ['無地|solid color','ストライプ|striped','チェック|checked','花柄|floral'],
   uniform: ['ブレザー|blazer school uniform','セーラー服|sailor-style school uniform','学ラン|stand-collar school uniform','夏の半袖制服|short-sleeve summer school uniform'],
   mood: ['柔らかな窓光|soft window light','曇り空の拡散光|overcast diffuse light','夕方の逆光|late-afternoon backlight','蛍光灯|fluorescent indoor light'],
-  gesture: ['振り向く途中|caught mid-turn','視線だけ先に向ける|eyes shift before the head turns','口を開きかける|lips just parting to speak','一息ついて目を伏せる|gaze lowered while pausing for a breath'],
   ratio: ['縦 9:16|9:16','縦 2:3|2:3','横 3:2|3:2','正方形 1:1|1:1','横長 16:9|16:9'],
   resolution: ['4K|4K','8K|8K'],
   finishEffect: ['スーパークリア|ultra-clear rendering, crisp edges and finely resolved detail','4色版ズレ|four-color CMYK print with visibly offset ink plates','ダブルトーン|two-ink duotone treatment with one ink for shadows and the other for highlights','ローキー|low-key lighting with deep shadows and restrained highlights','ハイコントラスト（硬調）モノクロ|hard-contrast black-and-white rendering with deep blacks and bright whites','リソグラフ|risograph print with grainy ink and subtle registration drift','活版印刷|letterpress print with lightly debossed ink on textured paper','シルクスクリーン|screen print with flat layers of opaque spot-color ink','粗いハーフトーン|coarse halftone shading with large visible dots','ドット|regular visible dot pattern','アメリカンコミック風|American comic-book finish with bold ink contours, flat spot colors and Ben-Day dots'],
 };
 
-choices.expression.push(
-  '涙をながす|tears running down the cheeks',
-  'うるうる|watery eyes with tears welling at the lower eyelids',
-  'ふくれっ面|pouting with puffed cheeks',
-  'ウインク|winking with one eye closed and the other open',
-  '変顔|making a silly exaggerated face',
-  'おどける|playfully clowning with a mischievous grin',
-  'イィ～ダ！|playful teasing face, pulling down one lower eyelid with a finger and sticking out the tongue'
-);
+
+// 見出し（optgroup）付きの選択肢。保存値は「日本語|英語」の文字列なので、並べ替えても過去の履歴は読み込める。
+const choiceGroups = {
+  gaze: [
+    ['鑑賞者を見る',['カメラ・鑑賞者を見る|looking directly at the viewer','横目でこちらを見る|glancing sideways at the viewer','上目遣い|looking up at the viewer from under the lashes','見下ろすようにこちらを見る|looking down at the viewer','肩越しに振り返って見る|looking back over the shoulder at the viewer','顔は横向きで目だけこちらを見る|face turned to the side, eyes looking at the viewer']],
+    ['視線をそらす',['画面左を見る|looking toward the left side of the image','画面右を見る|looking toward the right side of the image','上を見る|looking upward','伏し目|eyes cast downward','遠くを見る|gazing into the distance','手元を見る|looking down at the hands','画面外の誰かを見る|looking at someone outside the frame','空を見上げる|looking up at the sky','窓の外を見る|looking out of a window','ぼんやり宙を見つめる|staring blankly into space']],
+    ['目の状態',['目を細める|eyes slightly narrowed','目を見開く|eyes wide open','片目をつむる|one eye closed','目を閉じる|eyes closed']],
+  ],
+  expression: [
+    ['笑顔',['控えめな微笑み|subtle closed-mouth smile','歯を見せて笑う|open smile showing teeth','大笑い|laughing openly','照れ笑い|bashful smile','にっこり（目を細めて笑う）|beaming smile with eyes crinkled shut','優しいほほえみ|gentle warm smile','苦笑い|wry smile','いたずらっぽい笑み|mischievous grin','不敵な笑み|confident smirk','はにかみ|shy, hesitant smile']],
+    ['落ち着き・真剣',['無表情|neutral expression','真剣|serious expression','穏やか|calm, serene expression','クール・すまし顔|cool, composed expression','物思いにふける|pensive, lost-in-thought expression','眠そう|sleepy, drowsy expression','ぼんやり|absent-minded, dazed expression','決意に満ちた|determined expression']],
+    ['驚き・とまどい',['驚き|surprised expression','困惑|puzzled expression','きょとん|blank, puzzled look with a slightly tilted head','あっけにとられる|stunned, open-mouthed expression','照れ・赤面|blushing, flustered expression','気まずそう|awkward, uneasy expression','不安げ|anxious expression','おびえる|frightened expression']],
+    ['悲しみ・怒り',['悲しげ|sad expression','涙をながす|tears running down the cheeks','うるうる|watery eyes with tears welling at the lower eyelids','泣きそうなのをこらえる|holding back tears','さみしげ|lonely, wistful expression','不機嫌|slightly annoyed expression','怒り|angry expression','激怒|furious, enraged expression','あきれ顔|exasperated expression','軽蔑のまなざし|contemptuous look','ふくれっ面|pouting with puffed cheeks']],
+    ['おどけ・遊び',['ウインク|winking with one eye closed and the other open','舌をぺろっと出す|playfully sticking out the tip of the tongue','変顔|making a silly exaggerated face','おどける|playfully clowning with a mischievous grin','イィ～ダ！|playful teasing face, pulling down one lower eyelid with a finger and sticking out the tongue','ドヤ顔|smug, self-satisfied expression','うっとり|dreamy, enraptured expression']],
+  ],
+  gesture: [
+    ['一瞬の動き',['振り向く途中|caught mid-turn','視線だけ先に向ける|eyes shift before the head turns','口を開きかける|lips just parting to speak','一息ついて目を伏せる|gaze lowered while pausing for a breath','首をかしげる|head tilted to one side','歩きながら振り返る|glancing back while walking','風に髪がなびく|hair blowing in the wind','伸びをする|stretching both arms overhead']],
+    ['手・顔まわり',['髪を耳にかける|tucking hair behind one ear','髪をかき上げる|running fingers through the hair','頬杖をつく|resting the cheek on one hand','あごに手を当てる|hand on the chin in thought','口元を手で隠す|covering the mouth with one hand','頬に手を添える|hand resting softly on the cheek','頭をかく|scratching the back of the head','眼鏡を押し上げる|pushing up glasses with one finger','帽子のつばに触れる|touching the brim of a hat']],
+    ['手のポーズ',['手を振る|waving one hand','ピースサイン|making a peace sign','指で指し示す|pointing with one finger','手を差し伸べる|reaching out a hand toward the viewer','両手でハートを作る|making a heart shape with both hands','サムズアップ|giving a thumbs-up','敬礼|saluting','人差し指を口に当てる（しーっ）|index finger pressed to the lips in a shushing gesture','カップを両手で包む|holding a cup with both hands']],
+    ['姿勢・腕',['腕を組む|arms crossed','腰に手を当てる|hands on the hips','ポケットに手を入れる|hands in the pockets','胸に手を当てる|hand placed over the heart','壁にもたれる|leaning against a wall','膝を抱えて座る|sitting hugging the knees','後ろ手を組む|hands clasped behind the back','両手を広げる|arms spread wide']],
+  ],
+  scene: [
+    ['無地・スタジオ',['無地の背景|plain seamless background','グラデーション背景|smooth gradient backdrop','白ホリゾント|white cyclorama studio backdrop','布の背景幕|draped fabric backdrop']],
+    ['屋内（日常）',['自室|cozy bedroom','リビング|living room','キッチン|home kitchen','窓辺|beside a window','玄関|home entryway','浴室・洗面所|bathroom']],
+    ['屋内（施設）',['教室|school classroom','図書館|library with bookshelves','オフィス|modern office','カフェ|cozy café','レストラン|restaurant','バー|dimly lit bar','病院|hospital corridor','駅のホーム|train station platform','電車の中|inside a train carriage','美術館|art museum gallery','体育館|school gymnasium','ライブ会場|concert stage']],
+    ['屋外（街）',['街角|city street corner','商店街|shopping arcade street','繁華街の夜景|neon-lit downtown street','路地裏|narrow back alley','屋上|rooftop','公園|city park','駅前|in front of a train station','住宅街|quiet residential street','橋の上|on a bridge','歩道橋|pedestrian overpass','高層ビル街|skyscraper district']],
+    ['屋外（自然）',['海辺|seaside beach','砂浜と夕日|sandy beach at sunset','森|forest','花畑|flower field','草原|open grassland','山頂|mountain summit','湖畔|lakeside','川辺|riverside','田んぼのあぜ道|path between rice paddies','雪原|snowfield','砂漠|desert dunes']],
+    ['和風',['神社|Shinto shrine grounds','寺|Buddhist temple','日本庭園|Japanese garden','縁側|engawa veranda of a traditional house','和室|tatami room','夏祭りの屋台|summer festival stalls with lanterns','竹林|bamboo grove','古い町並み|historic Japanese townscape']],
+    ['ファンタジー・SF',['中世ヨーロッパ風の街|medieval European fantasy town','お城の広間|grand castle hall','魔法の森|enchanted forest','宇宙船の内部|spaceship interior','近未来都市|futuristic cityscape','サイバーパンクの路地|cyberpunk alley with neon signs','廃墟|abandoned ruins','雲の上|above the clouds']],
+  ],
+};
+for (const [key,groups] of Object.entries(choiceGroups)) choices[key] = groups.flatMap(([,items]) => items);
+Object.assign(choices, {
+  timeOfDay: ['夜明け前|pre-dawn blue hour','早朝|early morning','朝|morning','昼|midday','午後|afternoon','夕方|late afternoon','夕暮れ・マジックアワー|golden hour at dusk','黄昏（日没直後）|twilight just after sunset','夜|night','深夜|late at night'],
+  weather: ['快晴|clear cloudless sky','晴れ|sunny with a few clouds','曇り|overcast sky','小雨|light drizzle','大雨|heavy rain','雨上がり|just after the rain, wet reflective ground','雪|falling snow','吹雪|blizzard','霧・もや|misty haze','雷雨|thunderstorm','強い風|strong wind','虹|rainbow in the sky','星空|starry night sky','満月|full moon'],
+  sceneSeason: ['桜の季節|cherry blossom season','新緑|fresh spring greenery','梅雨|rainy season with hydrangeas','真夏|midsummer heat','紅葉|autumn foliage','落ち葉|fallen autumn leaves','冬枯れ|bare winter trees','雪景色|snow-covered scenery','クリスマス|Christmas decorations','お正月|New Year decorations'],
+  sceneDensity: ['背景なし（人物のみ）|isolated subject with no background','シンプル|simple, uncluttered background','ほどよく描き込む|moderately detailed background','細かく描き込む|richly detailed background','人物の周囲だけ描く|background only partially rendered around the subject, fading out at the edges'],
+  expressionIntensity: ['かすか|very subtle expression','自然|natural expression','はっきり|clearly readable expression','大げさ|exaggerated, theatrical expression'],
+});
 
 // 描画タイプ共通の「デフォルメ度」。値なし（指定しない）のときはプロンプトに入れない。
 const deformLevels = {

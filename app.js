@@ -23,11 +23,12 @@ function normalize(value) {
   }
   return result;
 }
-const fields = new Set('mode purpose age platform language gender nationality includeNationality birth raised location occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime grimeArea skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
+const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime grimeArea skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
+for (const key of ['scene','timeOfDay','weather','sceneSeason','sceneDensity','expressionIntensity','expressionNote']) fields.add(key);
 for (const key of ['irisSize','irisColor','irisShine','lashes','eyeBags','makeup']) fields.add(key);
 const midNumbers = [
   ['stylize','作風の強さ',1000,100],
@@ -103,7 +104,18 @@ function field(parent, target, key, label, options, config = {}) {
   return control;
 }
 function select(parent,key,label,optionKey=key,config={}) {
-  return field(parent,state,key,label,fixedOptions(choices[optionKey]),config);
+  const control = field(parent,state,key,label,fixedOptions(choices[optionKey]),config);
+  if (choiceGroups[optionKey]) {
+    const current = control.value;
+    control.replaceChildren(...(config.required ? [] : [new Option('指定なし','')]), ...choiceGroups[optionKey].map(([name,items]) => {
+      const group = document.createElement('optgroup');
+      group.label = name;
+      group.append(...items.map(item => new Option(item.split('|')[0], item)));
+      return group;
+    }));
+    control.value = current;
+  }
+  return control;
 }
 function input(parent,key,label,placeholder='') {
   return field(parent,state,key,label,null,{placeholder});
@@ -214,7 +226,7 @@ function conflicts(s,key) {
   if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1) || s.irisColor === choices.irisColor.at(-1);
   if (key === 'blurFace') return s.blur === choices.blur.at(-1);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
-  if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(s.shotNote || '');
+  if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(`${s.shotNote || ''} ${s.expressionNote || ''}`);
   if (key === 'logo') return purposeKey(s) === 'logo' || /ロゴ|logo/i.test(s.wardrobeNote || '') || s.items.some(row => /ロゴ|logo/i.test(row.name || ''));
   if (key === 'custom') return (
     (/ぼかし(?:を)?(?:禁止|なし)|no blur/i.test(custom) && Boolean(s.blur && s.blur !== choices.blur[0])) ||
@@ -259,7 +271,7 @@ function renderNegatives() {
   }
 }
 function render() {
-  for (const id of ['profile','appearance','wardrobe','finish','size','format','negative-text']) $(id).replaceChildren();
+  for (const id of ['profile','appearance','wardrobe','scene','expression','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=deform][value="${deformLevels[state.deform] ? state.deform : ''}"]`).checked = true;
   document.querySelector('input[name=deform][value=scribble]').disabled = state.mode !== 'art';
@@ -289,9 +301,6 @@ function render() {
   input(profile,'occupation','職業・立場');
   field(profile,state,'nationality','国籍（Ctrl / ⌘ で複数選択）',countryList,{multiple:true,required:true,wide:true});
   field(profile,state,'includeNationality','国籍をプロンプトに含める',null,{check:true});
-  input(profile,'birth','出生地');
-  input(profile,'raised','育った場所');
-  input(profile,'location','居住地');
   input(profile,'profileNote','人物の補足・言語など');
 
   const appearance = $('appearance');
@@ -354,17 +363,28 @@ function render() {
   input(finish,'grimeArea','汚れ・着用感の部位','例：靴のつま先だけ');
   select(finish,'blur','ぼかし効果','blur',{negatives:true});
   select(finish,'mood','光の当たり方');
-  select(finish,'gaze','目線');
-  select(finish,'expression','表情');
-  select(finish,'gesture','しぐさ');
-  input(finish,'setting','背景・場所・時間帯');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
   if (choices.finishEffect.some((effect,index) => effect === state.finishEffect && [2,5,6,7,8,9,10].includes(index))) {
     const duotone = state.finishEffect === choices.finishEffect[2];
     input(finish,'inkOne',duotone ? 'シャドウの色' : '主インク色','例：濃紺 / navy');
     input(finish,'inkTwo',duotone ? 'ハイライトの色' : '補助インク色','例：朱赤 / vermilion');
   }
-  field(finish,state,'shotNote','構図・表情差分などの補足',null,{wide:true});
+  field(finish,state,'shotNote','構図などの補足',null,{wide:true});
+
+  const scene = $('scene');
+  select(scene,'scene','場所');
+  select(scene,'timeOfDay','時間帯');
+  select(scene,'weather','天気・空模様');
+  select(scene,'sceneSeason','季節の景色');
+  select(scene,'sceneDensity','背景の描き込み');
+  field(scene,state,'setting','背景・場所の補足',null,{wide:true,placeholder:'例：駅前の古い喫茶店、窓の外は雨'});
+
+  const expression = $('expression');
+  select(expression,'gaze','目線');
+  select(expression,'expression','表情');
+  select(expression,'expressionIntensity','表情の強さ');
+  select(expression,'gesture','しぐさ');
+  field(expression,state,'expressionNote','目線・表情・しぐさの補足',null,{wide:true,placeholder:'例：喜怒哀楽の4表情を並べる'});
   select($('size'),'ratio','縦横比');
   select($('size'),'resolution','希望解像度');
 
@@ -437,8 +457,7 @@ function build(s) {
   const identity = [
     value(s.age),value(s.gender),value(s.build),value(shape),
     s.includeNationality ? describe(pair('国籍','nationality'),join(nationalities)) : '',
-    describe(pair('出生地','birthplace'),s.birth),describe(pair('育った場所','raised in'),s.raised),
-    describe(pair('居住地','residence'),s.location),s.occupation,s.profileNote,
+    s.occupation,s.profileNote,
   ];
   const faces = [...s.faces].sort((a,b) => Number(!!b.pin) - Number(!!a.pin))
     .filter(row => row.trait || row.text)
@@ -478,14 +497,22 @@ function build(s) {
     angle && pair(angle[0],angle[1]),
     lens && (s.mode === 'photo' ? pair(lens[0],lens[1]) : pair(`${lens[0]}風の遠近感`,lens[2])),
   ]);
+  const background = [
+    value(s.scene),value(s.timeOfDay),value(s.weather),value(s.sceneSeason),value(s.sceneDensity),s.setting,
+  ];
+  const acting = [
+    describe(pair('目線','gaze'),value(s.gaze)),
+    describe(pair('表情','expression'),join([value(s.expression),value(s.expressionIntensity)])),
+    describe(pair('しぐさ','gesture'),value(s.gesture)),
+    s.expressionNote,
+  ];
   const finish = [
     s.framing && (purpose === 'sheet' ? describe(pair('追加カット','additional view'),value(s.framing)) : value(s.framing)),
     describe(purpose === 'sheet' ? pair('追加カットの視点・レンズ','additional view perspective') :
       s.mode === 'photo' ? pair('カメラ','Camera') : pair('描画の視点・遠近感','Illustrated viewpoint and perspective'),camera),
-    describe(pair('目線','gaze'),value(s.gaze)),describe(pair('表情','expression'),value(s.expression)),
     describe(purpose === 'sheet' ? pair('追加カット内の配置','additional view composition') :
       pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
-    value(s.gesture),s.setting,value(s.mood),
+    value(s.mood),
     s.grime && describe(pair('清潔感・汚れ','wear and dirt'),join([value(s.grime),s.grimeArea])),
     value(s.blur),s.shotNote,
     describe(pair('仕上げ効果','finish effect'),value(s.finishEffect)),
@@ -502,7 +529,8 @@ function build(s) {
   if (conflicts(s,'custom')) warnings.push('避けたい表現の自由入力');
   if (purpose === 'icon' && ratio !== '1:1') warnings.push('アイコンの構図と縦横比');
   if (s.build && s.mode === 'photo' && s.photoBody === choices.photoBody.at(-1) && s.build === choices.build[0]) warnings.push('スリムな体形とふくよかな体格');
-  if (s.gaze === choices.gaze.at(-1) && s.gesture === choices.gesture[1]) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
+  if (s.gaze?.startsWith('目を閉じる|') && s.gesture?.startsWith('視線だけ先に向ける|')) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
+  if (s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   warnings.push(...deformConflicts(s));
   warnings.push(...usageConflicts(s));
@@ -521,6 +549,8 @@ function build(s) {
     describe(pair('人物','Subject'),join(identity)),
     describe(pair('顔・肌・髪','Face, skin and hair'),join(details)),
     describe(pair('衣装','Wardrobe'),join(clothes)),
+    describe(pair('背景','Setting'),join(background)),
+    describe(pair('目線・表情・しぐさ','Gaze, expression and gesture'),join(acting)),
     describe(pair('構図・仕上げ','Framing and finish'),join(finish)),
   ].filter(Boolean);
   if (s.platform === 'mid') {
