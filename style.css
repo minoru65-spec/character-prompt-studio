@@ -86,6 +86,8 @@ summary small{color:var(--muted);font-size:.8rem;font-weight:400;margin-left:.4r
 .polish h3{font-size:.95rem;margin-bottom:.55rem}
 .hint{display:block;font-size:.78rem;line-height:1.5;color:var(--muted);font-weight:400}
 .danger[data-armed=true]{border-color:#ff8f8f;color:#ffb3b3}
+#edit-stale{margin-top:.6rem;font-size:.875rem;color:#ffd27a}
+#regenerate[data-stale=true]{border-color:#ffd27a;color:#ffd27a;font-weight:750}
 @media(max-width:520px){.roster-tools{grid-template-columns:1fr}}
 .parts{display:grid;gap:.4rem;margin-top:.75rem}
 .part{border:1px solid var(--line);border-radius:9px;padding:.5rem .75rem}

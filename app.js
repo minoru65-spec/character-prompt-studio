@@ -44,6 +44,7 @@ for (const [flag] of midNumbers) {
 const cameraOptions = key => choices[key].map(([label], index) => [String(index + 1), label]);
 let state = defaults();
 let isEdited = false;
+let editBase = '';
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -636,7 +637,11 @@ function update() {
     box.checked = state.overrides[`${state.mode}:${key}`] ?? !conflicts(state,key);
   }
   const {prompt,warnings} = build(state);
-  if (!isEdited) $('result').value = prompt;
+  if (!isEdited) { $('result').value = prompt; editBase = prompt; }
+  // 手で編集した後に設定が変わったら、未反映であることを知らせる
+  const stale = isEdited && prompt !== editBase;
+  $('edit-stale').hidden = !stale;
+  $('regenerate').dataset.stale = String(stale);
   showWarnings(warnings);
 }
 function loadSettings(value) {
