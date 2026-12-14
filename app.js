@@ -697,10 +697,11 @@ let gachaLevel = 'normal';
 let gachaBefore = null;
 const pick = list => list[Math.floor(Math.random() * list.length)];
 function drawGacha() {
-  gachaBefore = JSON.parse(JSON.stringify(state));
   const next = defaults();
   for (const key of gachaKeep) if (state[key] !== undefined) next[key] = JSON.parse(JSON.stringify(state[key]));
   const photo = next.mode === 'photo';
+  const keepSemiReal = state.artStyle === '半写実|semi-realistic illustration';
+  if (keepSemiReal) next.artStyle = state.artStyle;
   const keys = gachaLevel === 'light' ? gachaLevels.light
     : gachaLevel === 'normal' ? [...gachaLevels.light,...gachaLevels.normal]
     : [...gachaLevels.light,...gachaLevels.normal,...gachaLevels.rich];
@@ -721,7 +722,9 @@ function drawGacha() {
         set('wardrobeBottom',pick(partList(next.wardrobe,'bottom')));
       }
     } else if (key === 'body') set(photo ? 'photoBody' : 'artBody',pick(choices[photo ? 'photoBody' : 'artBody']));
-    else if (key === 'style') set(photo ? 'photoStyle' : 'artStyle',pick(choices[photo ? 'photoStyle' : 'artStyle']));
+    // 「半写実」は避けたい表現が自動で1行増えるため、ガチャでは選ばず、今「半写実」ならそのまま残す
+    else if (key === 'style' && keepSemiReal) continue;
+    else if (key === 'style') set(photo ? 'photoStyle' : 'artStyle',pick(choices[photo ? 'photoStyle' : 'artStyle'].filter(item => item !== '半写実|semi-realistic illustration')));
     else if (key === 'hairColor') set(key,pick(choices.color));
     else if (key === 'cameraAngle') {
       const index = Math.floor(Math.random() * choices.cameraAngle.length);
@@ -734,18 +737,35 @@ function drawGacha() {
     result.splice(result.indexOf(next.finishEffect.split('|')[0]),1);
     next.finishEffect = '';
   }
+  // 避けたい表現はガチャで変わらないように、自動でオン・オフが切り替わる項目を今の状態に固定する
+  for (const key of Object.keys(activeRules(state))) {
+    const option = `${state.mode}:${key}`;
+    if (state.overrides[option] !== undefined) continue;
+    const checked = !conflicts(state,key);
+    if (checked !== !conflicts(next,key)) next.overrides[option] = checked;
+  }
+  applySettings(next);
+  $('gacha-result').textContent = `今回の設定：${result.join('・')}`;
+  $('status').textContent = '設定ガチャの結果をプレビューに出しました。下の各欄で自由に変更できます。';
+}
+// 設定を差し替える（直前の設定は「1つ前の設定に戻す」用に残す）
+function applySettings(next) {
+  gachaBefore = JSON.parse(JSON.stringify(state));
   state = next;
   isEdited = false;
   render();
   update();
-  $('gacha-result').textContent = `今回の設定：${result.join('・')}`;
   $('gacha-undo').hidden = false;
-  $('status').textContent = '設定ガチャの結果をプレビューに出しました。下の各欄で自由に変更できます。';
 }
 for (const radio of document.querySelectorAll('input[name=gacha-level]')) {
   radio.onchange = () => { gachaLevel = radio.value; };
 }
 $('gacha').onclick = drawGacha;
+$('reset-all').onclick = () => {
+  applySettings(defaults());
+  $('gacha-result').textContent = '';
+  $('status').textContent = 'すべての設定を初期状態に戻しました。';
+};
 $('gacha-undo').onclick = () => {
   if (!gachaBefore) return;
   state = normalize(gachaBefore);
@@ -755,7 +775,7 @@ $('gacha-undo').onclick = () => {
   update();
   $('gacha-result').textContent = '';
   $('gacha-undo').hidden = true;
-  $('status').textContent = 'ガチャを回す前の設定に戻しました。';
+  $('status').textContent = '1つ前の設定に戻しました。';
 };
 
 // ---------- プロンプト履歴（画像サンプル付き） ----------
