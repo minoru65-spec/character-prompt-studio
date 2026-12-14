@@ -24,7 +24,7 @@ function normalize(value) {
   return result;
 }
 const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
-for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens']) fields.add(key);
+for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
@@ -357,11 +357,14 @@ function render() {
   select(finish,'placement',purposeKey(state) === 'sheet' ? '追加カット内の人物位置' : '画面内の人物位置');
   select(finish,'subjectScale','画面内の人物の大きさ');
   select(finish,'negativeSpace','余白の位置');
+  select(finish,'cameraDirection',purposeKey(state) === 'sheet' ? '追加カットの向き（どこから見るか）' : photo ? 'カメラの向き（どこから撮るか）' : '視点の向き（どこから見るか）');
+  select(finish,'cameraTilt','画面の傾き');
   field(finish,state,'cameraAngle',photo ? 'カメラの高さ・アングル' : '視点の高さ・アングル',cameraOptions('cameraAngle'));
   field(finish,state,'cameraLens',photo ? 'レンズ（35mm判換算）' : 'レンズ風の遠近感',cameraOptions('cameraLens'));
   select(finish,'blur','ぼかし効果','blur',{negatives:true});
   select(finish,'mood','光の当たり方');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
+  if (state.finishEffect) select(finish,'finishStrength','仕上げ効果の強さ');
   if (choices.finishEffect.some((effect,index) => effect === state.finishEffect && [2,5,6,7,8,9,10].includes(index))) {
     const duotone = state.finishEffect === choices.finishEffect[2];
     input(finish,'inkOne',duotone ? 'シャドウの色' : '主インク色','例：濃紺 / navy');
@@ -493,7 +496,9 @@ function build(s) {
   const angle = choices.cameraAngle[Number(s.cameraAngle) - 1];
   const lens = choices.cameraLens[Number(s.cameraLens) - 1];
   const camera = join([
+    value(s.cameraDirection),
     angle && pair(angle[0],angle[1]),
+    value(s.cameraTilt),
     lens && (s.mode === 'photo' ? pair(lens[0],lens[1]) : pair(`${lens[0]}風の遠近感`,lens[2])),
   ]);
   const background = [
@@ -514,7 +519,8 @@ function build(s) {
       pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
     value(s.mood),
     value(s.blur),s.shotNote,
-    describe(pair('仕上げ効果','finish effect'),value(s.finishEffect)),
+    describe(pair('仕上げ効果','finish effect'),s.finishEffect && (en ? join([value(s.finishEffect),value(s.finishStrength)]) :
+      value(s.finishEffect) + (s.finishStrength ? `（強さ：${value(s.finishStrength)}）` : ''))),
     [2,5,6,7,8,9,10].some(index => s.finishEffect === choices.finishEffect[index]) &&
       describe(pair('インク配色','ink palette'),join([
         describe(s.finishEffect === choices.finishEffect[2] ? pair('シャドウ','shadow ink') : pair('主色','primary ink'),s.inkOne),
