@@ -683,6 +683,80 @@ $('copy').onclick = async () => {
   $('status').textContent = 'プロンプトをコピーしました。';
 };
 
+// ---------- 設定ガチャ ----------
+// 人物・衣装・背景などをランダムに決めてプロンプトを出す。出力まわりの設定（描画タイプ・デフォルメ度・用途・カラー表現・
+// 縦横比・解像度・出力先・言語・MJパラメーター・国籍・避けたい表現）は引き継ぐ。
+const gachaKeep = ['mode','deform','purpose','colorTone','platform','language','nationality','includeNationality','ratio','resolution','negativeText','overrides',
+  'midEnabled','midAspect','midNo','midRaw','midVersion',...midNumbers.flatMap(([flag]) => [`mid-${flag}`,`value-${flag}`])];
+const gachaLevels = {
+  light: ['age','gender','build','hairstyle','hairColor','wardrobe','expression','scene'],
+  normal: ['body','bangs','season','gaze','gesture','timeOfDay','mood','framing','style'],
+  rich: ['weather','sceneSeason','skin','dye','irisColor','lashes','makeup','cameraDirection','cameraAngle','finishEffect'],
+};
+let gachaLevel = 'normal';
+let gachaBefore = null;
+const pick = list => list[Math.floor(Math.random() * list.length)];
+function drawGacha() {
+  gachaBefore = JSON.parse(JSON.stringify(state));
+  const next = defaults();
+  for (const key of gachaKeep) if (state[key] !== undefined) next[key] = JSON.parse(JSON.stringify(state[key]));
+  const photo = next.mode === 'photo';
+  const keys = gachaLevel === 'light' ? gachaLevels.light
+    : gachaLevel === 'normal' ? [...gachaLevels.light,...gachaLevels.normal]
+    : [...gachaLevels.light,...gachaLevels.normal,...gachaLevels.rich];
+  const result = [];
+  const set = (key,value) => {
+    next[key] = value;
+    result.push(String(value).split('|')[0]);
+  };
+  for (const key of keys) {
+    if (key === 'wardrobe') {
+      const young = ['子ども|child','10代|teenager'].includes(next.age);
+      const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && (young || ![0,9].includes(index)));
+      set('wardrobe',pick(pool));
+      if (next.wardrobe === choices.wardrobe[0]) set('uniform',pick(choices.uniform));
+      else if (styleList(next.wardrobe).length) set('wardrobeStyle',pick(styleList(next.wardrobe)));
+      else if (wardrobeParts[next.wardrobe]) {
+        set('wardrobeTop',pick(partList(next.wardrobe,'top')));
+        set('wardrobeBottom',pick(partList(next.wardrobe,'bottom')));
+      }
+    } else if (key === 'body') set(photo ? 'photoBody' : 'artBody',pick(choices[photo ? 'photoBody' : 'artBody']));
+    else if (key === 'style') set(photo ? 'photoStyle' : 'artStyle',pick(choices[photo ? 'photoStyle' : 'artStyle']));
+    else if (key === 'hairColor') set(key,pick(choices.color));
+    else if (key === 'cameraAngle') {
+      const index = Math.floor(Math.random() * choices.cameraAngle.length);
+      next.cameraAngle = String(index + 1);
+      result.push(choices.cameraAngle[index][0]);
+    } else set(key,pick(choices[key]));
+  }
+  // 仕上げ効果のうちインク色が必要なものは外す（色が空のまま出ないように）
+  if (next.finishEffect && [2,5,6,7,8,9,10].includes(choices.finishEffect.indexOf(next.finishEffect))) {
+    result.splice(result.indexOf(next.finishEffect.split('|')[0]),1);
+    next.finishEffect = '';
+  }
+  state = next;
+  isEdited = false;
+  render();
+  update();
+  $('gacha-result').textContent = `今回の設定：${result.join('・')}`;
+  $('gacha-undo').hidden = false;
+  $('status').textContent = '設定ガチャの結果をプレビューに出しました。下の各欄で自由に変更できます。';
+}
+for (const radio of document.querySelectorAll('input[name=gacha-level]')) {
+  radio.onchange = () => { gachaLevel = radio.value; };
+}
+$('gacha').onclick = drawGacha;
+$('gacha-undo').onclick = () => {
+  if (!gachaBefore) return;
+  state = normalize(gachaBefore);
+  gachaBefore = null;
+  isEdited = false;
+  render();
+  update();
+  $('gacha-result').textContent = '';
+  $('gacha-undo').hidden = true;
+  $('status').textContent = 'ガチャを回す前の設定に戻しました。';
+};
 
 // ---------- プロンプト履歴（画像サンプル付き） ----------
 // Artifact上ではクラウド（db＋assets）、それ以外（GitHub版など）ではこのブラウザのIndexedDBに保存する。
