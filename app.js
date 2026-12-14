@@ -24,7 +24,7 @@ function normalize(value) {
   return result;
 }
 const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
-for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength']) fields.add(key);
+for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength','focus']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
@@ -225,7 +225,7 @@ function conflicts(s,key) {
   const custom = s.negativeText[s.mode] || '';
   if (key === 'outline') return isLineless(s);
   if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1) || s.irisColor === choices.irisColor.at(-1);
-  if (key === 'blurFace') return s.blur === choices.blur.at(-1);
+  if (key === 'blurFace') return s.blur === choices.blur.at(-1) || focusAwayFromFace(s);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
   if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(`${s.shotNote || ''} ${s.expressionNote || ''}`);
   if (key === 'logo') return purposeKey(s) === 'logo' || /ロゴ|logo/i.test(s.wardrobeNote || '') || s.items.some(row => /ロゴ|logo/i.test(row.name || ''));
@@ -237,6 +237,19 @@ function conflicts(s,key) {
   return false;
 }
 // デフォルメ度と、頭身・画風の組み合わせが逆向きの指示になるものを警告する。
+// ピントとぼかし効果の組み合わせが逆向きの指示になるものを警告する
+const focusLabel = s => choices.focus.includes(s.focus) ? s.focus.split('|')[0] : '';
+const focusAwayFromFace = s => /^(手元|前景の物|背景にピント|わざとピンボケ)/.test(focusLabel(s));
+function focusConflicts(s) {
+  const focus = focusLabel(s);
+  if (!focus) return [];
+  const blur = choices.blur.indexOf(s.blur);
+  const clash = `ピント「${focus.split('（')[0]}」とぼかし効果「${(s.blur || '').split('|')[0]}」が競合しています`;
+  if (focus.startsWith('パンフォーカス') && [1,2,3].includes(blur)) return [clash];
+  if (/^(手元|背景にピント|わざとピンボケ)/.test(focus) && [1,2].includes(blur)) return [clash];
+  if (blur === 0 && /^(浅い|ソフトフォーカス|ティルトシフト|わざとピンボケ|前景の物|背景にピント|手元)/.test(focus)) return [clash];
+  return [];
+}
 function deformConflicts(s) {
   if (s.deform === 'scribble' && s.mode !== 'art') return ['「落書き」はイラストのみです。実写ではデフォルメ度を指定しない扱いになります'];
   if (!deformLevels[s.deform] || s.mode !== 'art') return [];
@@ -363,6 +376,7 @@ function render() {
   field(finish,state,'cameraAngle',photo ? 'カメラの高さ・アングル' : '視点の高さ・アングル',cameraOptions('cameraAngle'));
   field(finish,state,'cameraLens',photo ? 'レンズ（35mm判換算）' : 'レンズ風の遠近感',cameraOptions('cameraLens'));
   select(finish,'blur','ぼかし効果','blur',{negatives:true});
+  select(finish,'focus',photo ? 'ピント（焦点）' : 'ピント（焦点の表現）','focus',{negatives:true});
   select(finish,'mood','光の当たり方');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
   if (state.finishEffect) select(finish,'finishStrength','仕上げ効果の強さ');
@@ -519,7 +533,7 @@ function build(s) {
     describe(purpose === 'sheet' ? pair('追加カット内の配置','additional view composition') :
       pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
     value(s.mood),
-    value(s.blur),s.shotNote,
+    value(s.blur),describe(pair('ピント','focus'),value(s.focus)),s.shotNote,
     describe(pair('仕上げ効果','finish effect'),s.finishEffect && (en ? join([value(s.finishEffect),value(s.finishStrength)]) :
       value(s.finishEffect) + (s.finishStrength ? `（強さ：${value(s.finishStrength)}）` : ''))),
     [2,5,6,7,8,9,10].some(index => s.finishEffect === choices.finishEffect[index]) &&
@@ -539,6 +553,7 @@ function build(s) {
   if (s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   warnings.push(...deformConflicts(s));
+  warnings.push(...focusConflicts(s));
   warnings.push(...usageConflicts(s));
   if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
   if (isLineless(s) && ['漫画','セル画風','少女漫画（昭和時代）','少女漫画（BL風）','浮世絵風','POPアート'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);

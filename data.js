@@ -178,6 +178,13 @@ choices.cameraDirection = [
   '真後ろから（背面）|view from directly behind the subject',
 ];
 choices.cameraTilt = ['少し傾ける（ダッチアングル）|slight Dutch angle, frame tilted about 10 degrees','大きく傾ける（ダッチアングル）|strong Dutch angle, frame tilted about 30 degrees'];
+// ピント（焦点）：どこに合わせるか・合う範囲・特殊なピント表現
+choiceGroups.focus = [
+  ['ピントの位置',['目にピント|sharp focus on the eyes','手前の目にピント|focus locked on the eye nearest the camera','顔全体にピント|whole face in sharp focus','全身にピント|entire figure in sharp focus','手元・持ち物にピント（顔は少しぼける）|focus on the hands and the held object, face slightly soft','前景の物にピント（人物は奥でぼける）|focus on a foreground object, subject softly out of focus behind it','背景にピント（人物はぼける）|focus on the background, subject softly out of focus']],
+  ['ピントの合う範囲',['浅い（ピントが薄く、前後が大きくぼける）|very shallow depth of field with a razor-thin focal plane','ほどよい（人物はくっきり、背景は少しぼける）|moderate depth of field, subject fully sharp, background gently soft','パンフォーカス（手前から奥まですべてくっきり）|deep focus, everything sharp from foreground to background']],
+  ['特殊なピント',['ソフトフォーカス（全体をふんわり）|soft-focus lens effect, a dreamy glow over otherwise sharp details','ティルトシフト（ミニチュア風）|tilt-shift effect, a narrow band of focus that makes the scene look like a miniature','ピント送りの途中（映画風）|rack focus caught mid-transition, cinematic','スプリットディオプター（手前と奥の両方にピント）|split-diopter shot, both a near and a far subject in sharp focus','わざとピンボケ|intentionally out-of-focus, dreamy blurred image']],
+];
+choices.focus = choiceGroups.focus.flatMap(([,items]) => items);
 // イラストのスタイルのうち、画材に依存せず実写でも成立するもの（時代・世界観・構図・加工）を実写用に言い換えて追加
 choices.photoStyle.push(
   'POPアート|pop-art styled photograph with bold flat saturated color blocking, graphic backdrop and hard high-contrast lighting',
