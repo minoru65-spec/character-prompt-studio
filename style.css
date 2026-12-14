@@ -91,3 +91,11 @@ summary small{color:var(--muted);font-size:.8rem;font-weight:400;margin-left:.4r
 .part{border:1px solid var(--line);border-radius:9px;padding:.5rem .75rem}
 .part summary{font-size:.95rem;font-weight:700}
 .part .grid{margin:.6rem 0 .2rem}
+.gacha-panel .hint{margin-top:.6rem}
+.gacha-level{margin:.85rem 0 0;padding:.6rem;border:1px solid var(--line);border-radius:9px;gap:.4rem}
+.gacha-level label{position:relative;padding:.5rem .25rem;text-align:center}
+.gacha-level input{position:absolute;opacity:0;pointer-events:none}
+.gacha-level span{display:grid;justify-items:center;line-height:1.25}
+.gacha-level small{font-size:.68rem;font-weight:400;opacity:.8}
+.gacha-level label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#gacha-result:empty{display:none}
