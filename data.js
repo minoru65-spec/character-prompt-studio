@@ -164,6 +164,20 @@ choices.artStyle.push(
   'ペン画|pen and ink drawing with fine linework, hatching and cross-hatching',
 );
 choices.finishEffect.push('スクリーントーン|manga screentone shading with fine dot-pattern tone sheets');
+// 仕上げ効果の強さ（効果を選んだときだけ表示）
+choices.finishStrength = ['普通|applied at a moderate, natural intensity','強く|applied strongly so the effect is clearly visible','極強|pushed to an extreme, dominant and exaggerated intensity'];
+// カメラ（視点）の向き：人物に対して水平方向のどこから撮る・描くか。左右は人物から見た左右
+choices.cameraDirection = [
+  '正面から|straight-on front view, camera facing the subject directly',
+  '人物の左斜め前から（3/4ビュー）|three-quarter front view, camera positioned at the subject\'s front-left',
+  '人物の右斜め前から（3/4ビュー）|three-quarter front view, camera positioned at the subject\'s front-right',
+  '人物の左真横から（横顔）|side profile view, camera positioned directly to the subject\'s left',
+  '人物の右真横から（横顔）|side profile view, camera positioned directly to the subject\'s right',
+  '人物の左斜め後ろから|rear three-quarter view, camera positioned behind the subject on their left',
+  '人物の右斜め後ろから|rear three-quarter view, camera positioned behind the subject on their right',
+  '真後ろから（背面）|view from directly behind the subject',
+];
+choices.cameraTilt = ['少し傾ける（ダッチアングル）|slight Dutch angle, frame tilted about 10 degrees','大きく傾ける（ダッチアングル）|strong Dutch angle, frame tilted about 30 degrees'];
 // イラストのスタイルのうち、画材に依存せず実写でも成立するもの（時代・世界観・構図・加工）を実写用に言い換えて追加
 choices.photoStyle.push(
   'POPアート|pop-art styled photograph with bold flat saturated color blocking, graphic backdrop and hard high-contrast lighting',
