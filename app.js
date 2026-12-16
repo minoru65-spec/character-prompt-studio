@@ -552,6 +552,7 @@ function build(s) {
   if (s.gaze?.startsWith('目を閉じる|') && s.gesture?.startsWith('視線だけ先に向ける|')) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
   if (s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
+  if (s.mood?.startsWith('ハイキー') && s.finishEffect?.startsWith('ローキー|')) warnings.push('光の当たり方「ハイキー」と仕上げ効果「ローキー」が競合しています');
   warnings.push(...deformConflicts(s));
   warnings.push(...focusConflicts(s));
   warnings.push(...usageConflicts(s));

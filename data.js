@@ -56,7 +56,6 @@ const choices = {
   color: ['黒|black','白|white','紺|navy','グレー|gray','茶|brown','赤|red','青|blue','緑|green','ベージュ|beige','ピンク|pink','金|blonde','銀|silver'],
   pattern: ['無地|solid color','ストライプ|striped','チェック|checked','花柄|floral'],
   uniform: ['ブレザー|blazer school uniform','セーラー服|sailor-style school uniform','学ラン|stand-collar school uniform','夏の半袖制服|short-sleeve summer school uniform'],
-  mood: ['柔らかな窓光|soft window light','曇り空の拡散光|overcast diffuse light','夕方の逆光|late-afternoon backlight','蛍光灯|fluorescent indoor light'],
   ratio: ['縦 9:16|9:16','縦 2:3|2:3','横 3:2|3:2','正方形 1:1|1:1','横長 16:9|16:9'],
   resolution: ['4K|4K','8K|8K'],
   finishEffect: ['スーパークリア|ultra-clear rendering, crisp edges and finely resolved detail','4色版ズレ|four-color CMYK print with visibly offset ink plates','ダブルトーン|two-ink duotone treatment with one ink for shadows and the other for highlights','ローキー|low-key lighting with deep shadows and restrained highlights','ハイコントラスト（硬調）モノクロ|hard-contrast black-and-white rendering with deep blacks and bright whites','リソグラフ|risograph print with grainy ink and subtle registration drift','活版印刷|letterpress print with lightly debossed ink on textured paper','シルクスクリーン|screen print with flat layers of opaque spot-color ink','粗いハーフトーン|coarse halftone shading with large visible dots','ドット|regular visible dot pattern','アメリカンコミック風|American comic-book finish with bold ink contours, flat spot colors and Ben-Day dots'],
@@ -185,6 +184,15 @@ choiceGroups.focus = [
   ['特殊なピント',['ソフトフォーカス（全体をふんわり）|soft-focus lens effect, a dreamy glow over otherwise sharp details','ティルトシフト（ミニチュア風）|tilt-shift effect, a narrow band of focus that makes the scene look like a miniature','ピント送りの途中（映画風）|rack focus caught mid-transition, cinematic','スプリットディオプター（手前と奥の両方にピント）|split-diopter shot, both a near and a far subject in sharp focus','わざとピンボケ|intentionally out-of-focus, dreamy blurred image']],
 ];
 choices.focus = choiceGroups.focus.flatMap(([,items]) => items);
+// 光の当たり方（光源）：自然光・室内の明かり・撮影照明・光の向き・色や演出
+choiceGroups.mood = [
+  ['自然光',['柔らかな窓光|soft window light','曇り空の拡散光|overcast diffuse light','夕方の逆光|late-afternoon backlight','真昼の直射日光（影がくっきり）|harsh midday direct sunlight with crisp shadows','ゴールデンアワーの斜光（夕日・朝日の金色の光）|warm golden-hour side light','木漏れ日|dappled sunlight filtering through leaves','月明かり|cool silvery moonlight','ブルーアワーの青い光（日の出前・日没後）|cool blue-hour ambient light','雪や水面の照り返し|bright light bouncing up from snow or water']],
+  ['室内・人工の明かり',['蛍光灯|fluorescent indoor light','白熱電球の暖かい光|warm tungsten incandescent light','ろうそくの灯り|flickering warm candlelight','焚き火・暖炉の火|warm firelight from a campfire or fireplace','ネオンサイン|colorful neon sign light','夜の街灯|orange sodium streetlight at night','スマホ・モニターの光（顔だけ照らす）|cool glow of a phone or monitor screen lighting the face','舞台のスポットライト|single theatrical spotlight from above','カメラのフラッシュ直当て|direct on-camera flash with hard shadow behind the subject']],
+  ['撮影照明（スタジオ）',['ソフトボックス（大きく柔らかい光）|large softbox key light, soft even studio lighting','リングライト（瞳に輪の映り込み）|ring light with circular catchlights in the eyes','レンブラント（頬に三角の光）|Rembrandt lighting with a small triangle of light on the shadowed cheek','バタフライ（正面上から・鼻下に小さな影）|butterfly lighting from high in front, small shadow under the nose','スプリット（顔の半分だけ照らす）|split lighting, one half of the face lit and the other in shadow','リムライト（輪郭が光る）|rim light outlining the hair and shoulders','ハイキー（白く明るく影が少ない）|high-key lighting, bright with minimal shadows','キアロスクーロ（明暗の差が強い）|chiaroscuro lighting with strong contrast between light and dark']],
+  ['光の向き',['順光（正面から）|front lighting from the camera direction','横からの光（サイド光）|hard side lighting from one side','逆光（シルエット気味）|strong backlight, subject partly silhouetted','真上からの光（トップライト）|overhead top light casting shadows under the eyes','下からの光（ホラー風）|eerie under-lighting from below the face']],
+  ['色・演出',['2色のカラーライト（青緑とオレンジ）|teal and orange two-color lighting','ピンクと青のネオン|pink and blue neon lighting','赤い非常灯|red emergency light','光の筋（ゴッドレイ）|visible god rays streaming through the air','ブラインド越しの縞模様の光|striped light and shadow through window blinds','水面に揺らぐ反射光|rippling caustic light reflected from water','ステンドグラスの色光|colored light cast through stained glass']],
+];
+choices.mood = choiceGroups.mood.flatMap(([,items]) => items);
 // イラストのスタイルのうち、画材に依存せず実写でも成立するもの（時代・世界観・構図・加工）を実写用に言い換えて追加
 choices.photoStyle.push(
   'POPアート|pop-art styled photograph with bold flat saturated color blocking, graphic backdrop and hard high-contrast lighting',
