@@ -28,6 +28,7 @@ for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle'
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
+fields.add('sheetScene');
 for (const key of ['scene','timeOfDay','weather','sceneSeason','sceneDensity','expressionIntensity','expressionNote']) fields.add(key);
 for (const key of ['irisSize','irisColor','irisShine','lashes','eyeBags','makeup']) fields.add(key);
 const midNumbers = [
@@ -204,6 +205,8 @@ function purposeKey(s) {
   if (s.purpose === choices.purpose[1]) return 'icon';
   return usagePresets.find(preset => preset.option === s.purpose)?.key || 'portrait';
 }
+// 設定シートの背景は専用の選択肢だけ。通常の背景設定は残したまま使わず、用途を戻すと復帰する
+const sheetSceneOf = s => choices.sheetScene.includes(s.sheetScene) ? s.sheetScene : choices.sheetScene[0];
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
 // カラー表現：明示指定 > 用途プリセットの推奨
 const colorToneOf = s => choices.colorTone.includes(s.colorTone) ? s.colorTone : usagePreset(s)?.tone || '';
@@ -388,12 +391,17 @@ function render() {
   field(finish,state,'shotNote','構図などの補足',null,{wide:true});
 
   const scene = $('scene');
-  select(scene,'scene','場所');
-  select(scene,'timeOfDay','時間帯');
-  select(scene,'weather','天気・空模様');
-  select(scene,'sceneSeason','季節の景色');
-  select(scene,'sceneDensity','背景の描き込み');
-  field(scene,state,'setting','背景・場所の補足',null,{wide:true,placeholder:'例：駅前の古い喫茶店、窓の外は雨'});
+  if (purposeKey(state) === 'sheet') {
+    state.sheetScene = sheetSceneOf(state);
+    hint(select(scene,'sheetScene','背景','sheetScene',{required:true}),'「キャラクター設定シート」の背景はこの3つから選ぶ。');
+  } else {
+    select(scene,'scene','場所');
+    select(scene,'timeOfDay','時間帯');
+    select(scene,'weather','天気・空模様');
+    select(scene,'sceneSeason','季節の景色');
+    select(scene,'sceneDensity','背景の描き込み');
+    field(scene,state,'setting','背景・場所の補足',null,{wide:true,placeholder:'例：駅前の古い喫茶店、窓の外は雨'});
+  }
 
   const expression = $('expression');
   select(expression,'gaze','目線');
@@ -464,7 +472,7 @@ function build(s) {
   const purpose = purposeKey(s);
   const purposeDescriptions = {
     portrait:'',
-    sheet:pair('全身の正面・側面・背面と顔アップを無地背景に並べたキャラクター設定シート。同じ髪型・衣装・頭身を各ビューに反映。','Character reference sheet with full-body front, side and back views and a face close-up on a plain background. Preserve hairstyle, clothes and proportions in each view.'),
+    sheet:pair('全身の正面・側面・背面と顔アップを並べたキャラクター設定シート。同じ髪型・衣装・頭身・背景を各ビューに反映。','Character reference sheet with full-body front, side and back views and a face close-up. Preserve hairstyle, clothes, proportions and background in each view.'),
     icon:s.placement || s.subjectScale || s.negativeSpace ? pair('人物アイコン。','Character avatar.') :
       s.framing ? pair('人物を中央に配置したアイコン。','Centered character avatar.') :
       pair('正方形のアイコン。顔を中央に置き、円形に切り抜ける余白を確保。','Square face-centered avatar, with safe margins for a circular crop.'),
@@ -516,7 +524,7 @@ function build(s) {
     value(s.cameraTilt),
     lens && (s.mode === 'photo' ? pair(lens[0],lens[1]) : pair(`${lens[0]}風の遠近感`,lens[2])),
   ]);
-  const background = [
+  const background = purpose === 'sheet' ? [value(sheetSceneOf(s))] : [
     value(s.scene),value(s.timeOfDay),value(s.weather),value(s.sceneSeason),value(s.sceneDensity),s.setting,
   ];
   const acting = [
@@ -550,7 +558,7 @@ function build(s) {
   if (purpose === 'icon' && ratio !== '1:1') warnings.push('アイコンの構図と縦横比');
   if (s.build && s.mode === 'photo' && s.photoBody === choices.photoBody.at(-1) && s.build === choices.build[0]) warnings.push('スリムな体形とふくよかな体格');
   if (s.gaze?.startsWith('目を閉じる|') && s.gesture?.startsWith('視線だけ先に向ける|')) warnings.push('「目を閉じる」と「視線だけ先に向ける」が競合しています');
-  if (s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
+  if (purpose !== 'sheet' && s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   if (s.mood?.startsWith('ハイキー') && s.finishEffect?.startsWith('ローキー|')) warnings.push('光の当たり方「ハイキー」と仕上げ効果「ローキー」が競合しています');
   warnings.push(...deformConflicts(s));
@@ -726,13 +734,17 @@ function drawGacha() {
   const keys = gachaLevel === 'light' ? gachaLevels.light
     : gachaLevel === 'normal' ? [...gachaLevels.light,...gachaLevels.normal]
     : [...gachaLevels.light,...gachaLevels.normal,...gachaLevels.rich];
+  const sheet = purposeKey(next) === 'sheet';
   const result = [];
   const set = (key,value) => {
     next[key] = value;
     result.push(String(value).split('|')[0]);
   };
   for (const key of keys) {
-    if (key === 'wardrobe') {
+    // 設定シートの背景は専用の選択肢から選び、時間帯・天気・季節の景色は使わない
+    if (sheet && key === 'scene') set('sheetScene',pick(choices.sheetScene));
+    else if (sheet && ['timeOfDay','weather','sceneSeason'].includes(key)) continue;
+    else if (key === 'wardrobe') {
       const young = ['子ども|child','10代|teenager'].includes(next.age);
       const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && (young || ![0,9].includes(index)));
       set('wardrobe',pick(pool));
