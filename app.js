@@ -205,7 +205,7 @@ function purposeKey(s) {
   if (s.purpose === choices.purpose[1]) return 'icon';
   return usagePresets.find(preset => preset.option === s.purpose)?.key || 'portrait';
 }
-// 設定シートの背景は専用の2種だけ。通常の背景設定は残したまま使わず、用途を戻すと復帰する
+// 設定シートの背景は専用の選択肢だけ。通常の背景設定は残したまま使わず、用途を戻すと復帰する
 const sheetSceneOf = s => choices.sheetScene.includes(s.sheetScene) ? s.sheetScene : choices.sheetScene[0];
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
 // カラー表現：明示指定 > 用途プリセットの推奨
@@ -393,7 +393,7 @@ function render() {
   const scene = $('scene');
   if (purposeKey(state) === 'sheet') {
     state.sheetScene = sheetSceneOf(state);
-    hint(select(scene,'sheetScene','背景','sheetScene',{required:true}),'「キャラクター設定シート」の背景はこの2種類から選ぶ。');
+    hint(select(scene,'sheetScene','背景','sheetScene',{required:true}),'「キャラクター設定シート」の背景はこの3つから選ぶ。');
   } else {
     select(scene,'scene','場所');
     select(scene,'timeOfDay','時間帯');
@@ -741,7 +741,7 @@ function drawGacha() {
     result.push(String(value).split('|')[0]);
   };
   for (const key of keys) {
-    // 設定シートの背景は専用の2種から選び、時間帯・天気・季節の景色は使わない
+    // 設定シートの背景は専用の選択肢から選び、時間帯・天気・季節の景色は使わない
     if (sheet && key === 'scene') set('sheetScene',pick(choices.sheetScene));
     else if (sheet && ['timeOfDay','weather','sceneSeason'].includes(key)) continue;
     else if (key === 'wardrobe') {
