@@ -92,6 +92,11 @@ const choiceGroups = {
     ['ファンタジー・SF',['中世ヨーロッパ風の街|medieval European fantasy town','お城の広間|grand castle hall','魔法の森|enchanted forest','宇宙船の内部|spaceship interior','近未来都市|futuristic cityscape','サイバーパンクの路地|cyberpunk alley with neon signs','廃墟|abandoned ruins','雲の上|above the clouds']],
   ],
 };
+// 用途「キャラクター設定シート」で選べる背景（この2種のみ。先頭が初期値）
+choices.sheetScene = [
+  '白いホリゾントのスタジオ|white cyclorama photo studio with a seamless curved backdrop',
+  '年季の入った何もない地下倉庫の一角|a corner of an old, weathered, completely empty underground warehouse',
+];
 for (const [key,groups] of Object.entries(choiceGroups)) choices[key] = groups.flatMap(([,items]) => items);
 Object.assign(choices, {
   timeOfDay: ['夜明け前|pre-dawn blue hour','早朝|early morning','朝|morning','昼|midday','午後|afternoon','夕方|late afternoon','夕暮れ・マジックアワー|golden hour at dusk','黄昏（日没直後）|twilight just after sunset','夜|night','深夜|late at night'],
