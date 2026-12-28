@@ -31,6 +31,7 @@ fields.add('hairState');
 fields.add('deform');
 fields.add('colorTone');
 fields.add('sheetScene');
+for (const key of ['turnaround','turnModel','turnSize']) fields.add(key);
 for (const key of ['scene','timeOfDay','weather','sceneSeason','sceneDensity','expressionIntensity','expressionNote']) fields.add(key);
 for (const key of ['irisSize','irisColor','irisShine','lashes','eyeBags','makeup']) fields.add(key);
 const midNumbers = [
@@ -209,6 +210,13 @@ function purposeKey(s) {
 }
 // 設定シートの背景は専用の選択肢だけ。通常の背景設定は残したまま使わず、用途を戻すと復帰する
 const sheetSceneOf = s => choices.sheetScene.includes(s.sheetScene) ? s.sheetScene : choices.sheetScene[0];
+// 360°ターンアラウンド動画：設定シートを選び「使用する」にしたときだけ有効
+const turnOn = s => purposeKey(s) === 'sheet' && s.turnaround === 'on';
+const turnModelOf = s => Object.hasOwn(turnModels,s.turnModel) ? s.turnModel : Object.keys(turnModels)[0];
+const turnSizeOf = s => {
+  const {sizes} = turnModels[turnModelOf(s)];
+  return sizes.includes(s.turnSize) ? s.turnSize : sizes.at(-1);
+};
 // 身長（cm）：空欄なら出力しない
 const heightRange = [30,300];
 const heightOf = s => {
@@ -331,6 +339,19 @@ function render() {
     return group;
   }));
   purposeControl.value = state.purpose;
+  if (purposeKey(state) === 'sheet') {
+    hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
+      '「使用する」にすると、人物が白い回転台の上で1周する動画用のプロンプトを、設定シートのプロンプトとは別に出力する。');
+    if (turnOn(state)) {
+      state.turnModel = turnModelOf(state);
+      state.turnSize = turnSizeOf(state);
+      const {label,sizes} = turnModels[state.turnModel];
+      field(profile,state,'turnModel','動画モデル',Object.entries(turnModels).map(([id,model]) => [id,model.label]),{required:true,refresh:true});
+      const sizeControl = field(profile,state,'turnSize','動画の解像度',turnSizes.map(size => [size,size.toUpperCase()]),{required:true});
+      for (const option of sizeControl.options) option.disabled = !sizes.includes(option.value);
+      hint(sizeControl,`10秒・3:4・音なしは固定。${sizes.length < turnSizes.length ? `${label}は${sizes.join('・').toUpperCase()}のみ対応。` : ''}`);
+    }
+  }
   const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
   hint(toneControl,'色の扱い。「用途に合わせる」なら用途ごとのおすすめの色がプロンプトに入る。シルエットやピクセルアートは「構図・質感・仕上げ」のスタイルから選ぶ。');
   select(profile,'age','年齢帯','age',{refresh:true});
@@ -476,6 +497,29 @@ function render() {
   renderNegatives();
 }
 
+// 動画用プロンプト（英語）。設定シートと同じ人物・衣装・背景を使い、ポーズ・表情・カメラは回転台用に固定する
+function buildTurnaround(s) {
+  const {look} = build({...s,platform:'hf'});
+  const labeled = (label,content) => content && `${label}: ${content}`;
+  return [
+    '360-degree character turntable video, one single continuous shot',
+    'Use the attached character reference sheet only as the reference for the character design: show one single person, never the sheet layout, multiple views or panels',
+    look.medium,look.stylization,look.tone,look.linework,
+    labeled('Character',look.identity),
+    labeled('Face, skin and hair',look.details),
+    labeled('Wardrobe',look.clothes),
+    'The character stands upright in a neutral pose at the center of a round white rotating platform, arms relaxed slightly away from the body, feet shoulder-width apart, neutral relaxed expression, mouth closed, eyes looking straight ahead relative to the body',
+    'The platform turns slowly at a constant speed through exactly one full 360-degree rotation in 10 seconds: front, side, back, other side, and back to the same front view as the first frame. The character is carried by the platform and holds perfectly still, without stepping, turning the head or gesturing',
+    'Locked-off camera at chest height, straight-on, no pan, zoom or cuts. The entire body from head to feet and the whole platform stay in frame, centered, with a small margin, in vertical 3:4 framing',
+    labeled('Setting',look.background),
+    labeled('Lighting',look.light || 'soft, even studio lighting that stays fixed while the character rotates'),
+    look.effect,
+    'Keep the face, hairstyle, outfit, accessories, colors and body proportions identical at every angle',
+    labeled('Constraints',look.constraints),
+    'Completely silent video: no music, no speech, no sound effects',
+  ].filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
+}
+
 function build(s) {
   const en = s.platform === 'mid' || s.platform === 'hf' || s.language === 'en';
   const value = raw => {
@@ -568,6 +612,15 @@ function build(s) {
     describe(pair('清潔感・汚れ','wear and dirt'),value(s.grime)),
     s.expressionNote,
   ];
+  const effect = [
+    describe(pair('仕上げ効果','finish effect'),s.finishEffect && (en ? join([value(s.finishEffect),value(s.finishStrength)]) :
+      value(s.finishEffect) + (s.finishStrength ? `（強さ：${value(s.finishStrength)}）` : ''))),
+    [2,5,6,7,8,9,10].some(index => s.finishEffect === choices.finishEffect[index]) &&
+      describe(pair('インク配色','ink palette'),join([
+        describe(s.finishEffect === choices.finishEffect[2] ? pair('シャドウ','shadow ink') : pair('主色','primary ink'),s.inkOne),
+        describe(s.finishEffect === choices.finishEffect[2] ? pair('ハイライト','highlight ink') : pair('補助色','secondary ink'),s.inkTwo),
+      ])),
+  ];
   const finish = [
     s.framing && (purpose === 'sheet' ? describe(pair('追加カット','additional view'),value(s.framing)) : value(s.framing)),
     describe(purpose === 'sheet' ? pair('追加カットの視点・レンズ','additional view perspective') :
@@ -576,13 +629,7 @@ function build(s) {
       pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
     value(s.mood),
     value(s.blur),describe(pair('ピント','focus'),value(s.focus)),s.shotNote,
-    describe(pair('仕上げ効果','finish effect'),s.finishEffect && (en ? join([value(s.finishEffect),value(s.finishStrength)]) :
-      value(s.finishEffect) + (s.finishStrength ? `（強さ：${value(s.finishStrength)}）` : ''))),
-    [2,5,6,7,8,9,10].some(index => s.finishEffect === choices.finishEffect[index]) &&
-      describe(pair('インク配色','ink palette'),join([
-        describe(s.finishEffect === choices.finishEffect[2] ? pair('シャドウ','shadow ink') : pair('主色','primary ink'),s.inkOne),
-        describe(s.finishEffect === choices.finishEffect[2] ? pair('ハイライト','highlight ink') : pair('補助色','secondary ink'),s.inkTwo),
-      ])),
+    ...effect,
     s.resolution && describe(pair('希望解像度','requested resolution'),value(s.resolution)),
     s.platform !== 'mid' && describe(pair('縦横比','aspect ratio'),ratio),
   ];
@@ -655,8 +702,19 @@ function build(s) {
     return {prompt:lines.map(line => /[.!?。]$/.test(line) ? line : line + (en ? '.' : '。')).join(en ? ' ' : ''),warnings};
   }
   if (s.platform === 'hf') {
+    // 360°ターンアラウンド動画が使う、ポーズ・構図を含まない見た目の情報
+    const look = {
+      medium:base?.startsWith('ブロマイド|') ? (s.mode === 'photo' ? 'Polished portrait photography style' : 'Polished character portrait illustration style') : medium,
+      stylization:deform && describe('Stylization',deform[1]),
+      tone:describe('Color treatment',value(tone)),
+      linework:s.mode === 'art' && describe('Linework',join([value(s.lineWidth),value(s.linePressure)])),
+      identity:join(identity),details:join(details),clothes:join([...clothes,value(s.grime)]),
+      background:s.sheetScene === choices.sheetScene.at(-1) ? 'plain seamless light gray backdrop, nothing else in the scene' : join(background),
+      light:value(s.mood),effect:join(effect),
+      constraints:join([...rules.filter(([key]) => Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),custom && `avoid ${custom}`]),
+    };
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
-    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings};
+    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings,look};
   }
   return {prompt:lines.join('\n'),warnings};
 }
@@ -704,6 +762,18 @@ function update() {
   $('edit-stale').hidden = !stale;
   $('regenerate').dataset.stale = String(stale);
   showWarnings(warnings);
+  showTurnaround();
+}
+function showTurnaround() {
+  const on = turnOn(state);
+  $('turn-box').hidden = !on;
+  if (!on) return;
+  const {label,mute} = turnModels[turnModelOf(state)];
+  $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ 10秒 ／ 3:4 ／ 音なし`;
+  $('turn-note').textContent = `Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
+    ? '音声の生成はオフにしてください。'
+    : `${label}には音声をオフにする設定が見つかっていません。プロンプトで無音を指示しますが、音が付いた場合は動画の音声を消してください。`}`;
+  $('turn-result').value = buildTurnaround(state);
 }
 function loadSettings(value) {
   state = normalize(value);
@@ -737,22 +807,24 @@ $('regenerate').onclick = () => {
   $('status').textContent = '設定から再生成しました。';
   update();
 };
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('result').value); }
+async function copyField(id,label) {
+  try { await navigator.clipboard.writeText($(id).value); }
   catch {
-    $('result').select();
+    $(id).select();
     if (!document.execCommand('copy')) {
       $('status').textContent = '選択したプロンプトを Ctrl / ⌘ + C でコピーしてください。';
       return;
     }
   }
-  $('status').textContent = 'プロンプトをコピーしました。';
-};
+  $('status').textContent = `${label}をコピーしました。`;
+}
+$('copy').onclick = () => copyField('result','プロンプト');
+$('turn-copy').onclick = () => copyField('turn-result','360°ターンアラウンドのプロンプト');
 
 // ---------- 設定ガチャ ----------
 // 人物・衣装・背景などをランダムに決めてプロンプトを出す。出力まわりの設定（描画タイプ・デフォルメ度・用途・カラー表現・
 // 縦横比・解像度・出力先・言語・MJパラメーター・国籍・避けたい表現）は引き継ぐ。
-const gachaKeep = ['mode','deform','purpose','colorTone','platform','language','nationality','includeNationality','ratio','resolution','negativeText','overrides',
+const gachaKeep = ['mode','deform','purpose','turnaround','turnModel','turnSize','colorTone','platform','language','nationality','includeNationality','ratio','resolution','negativeText','overrides',
   'midEnabled','midAspect','midNo','midRaw','midVersion',...midNumbers.flatMap(([flag]) => [`mid-${flag}`,`value-${flag}`])];
 const gachaLevels = {
   light: ['age','gender','build','hairstyle','hairColor','wardrobe','expression','scene'],
