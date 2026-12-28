@@ -1,5 +1,6 @@
 const choices = {
   purpose: ['キャラクター設定シート|character reference sheet, full-body front side and back views, face close-up, identical outfit in each view, plain background', 'アイコン|square face-centered avatar, readable expression, safe margins for a circular crop'],
+  // 旧「年齢帯」。今は年齢を数字で記入するため、以前の履歴を開いたときの読み替えにだけ使う
   age: ['子ども|child','10代|teenager','20代|adult in their twenties','30代|adult in their thirties','40代|adult in their forties','50代|adult in their fifties','60代以上|older adult'],
   gender: ['女性的|feminine presentation','男性的|masculine presentation','中性的|androgynous presentation'],
   photoStyle: ['スナップ|candid photograph','ブロマイド|bromide portrait photograph','ポートレート|portrait photograph','ドキュメンタリー風|documentary photograph','フィルム写真風|analog film photograph'],
@@ -402,7 +403,7 @@ const wardrobeParts = {
     ],
   },
 };
-// 水着（年齢を問わず選べるのは「体を覆うタイプ」だけ。それ以外は年齢帯が20代以上のときに表示）
+// 水着（年齢を問わず選べるのは「体を覆うタイプ」だけ。それ以外は18歳以上のときに表示）
 const swimwear = '水着|swimwear';
 const swimCovered = ['体を覆うタイプ',['長袖ラッシュガード＋膝丈サーフパンツ|long-sleeve rash guard with knee-length board shorts','長袖ラッシュガード＋レギンス|long-sleeve rash guard with full-length swim leggings','ウェットスーツ（長袖・長ズボン）|full-length wetsuit','Tシャツ＋ハーフパンツ（水遊び用）|loose T-shirt and knee-length shorts for water play','前を閉じたパーカー＋サーフパンツ|zipped-up beach hoodie with knee-length board shorts']];
 wardrobeStyles[swimwear] = [
