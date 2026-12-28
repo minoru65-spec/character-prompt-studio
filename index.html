@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="画像生成プロンプトを作り、気に入ったものを画像サンプル付きで履歴に保存。GPT・Midjourney・Higgsfield・Museに対応。">
 <title>キャラクタージェネレータ</title>
+<meta name="claude:search" content="人物の年齢・髪型・衣装・背景・光などを選んで、GPT・Midjourney・Higgsfield・Muse向けの画像生成プロンプトを作る日本語のツール。キャラクター設定シートでは360°ターンアラウンド動画用のプロンプトも出せる。設定ガチャと画像サンプル付きの履歴がある、暗い配色のフォーム画面。character prompt generator.">
 <link rel="stylesheet" href="style.css">
 <script src="data.js" defer></script>
 <script src="app.js" defer></script>
@@ -75,6 +76,13 @@
       <div class="actions">
         <button id="copy" type="button" class="primary">コピー</button>
         <button id="regenerate" type="button">設定から再生成</button>
+      </div>
+      <div class="turn" id="turn-box" hidden>
+        <h3>360°ターンアラウンド動画（Higgsfield用）</h3>
+        <p id="turn-spec"></p>
+        <label class="result">動画用プロンプト<textarea id="turn-result" spellcheck="false" rows="9" readonly></textarea></label>
+        <small id="turn-note" class="hint"></small>
+        <div class="actions"><button id="turn-copy" type="button" class="primary">動画用プロンプトをコピー</button></div>
       </div>
       <div class="save" id="save-box">
         <h3>履歴に保存</h3>
