@@ -27,6 +27,7 @@ const fields = new Set('mode purpose age platform language gender nationality in
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength','focus']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 for (const key of ['height','swimColor','swimPattern']) fields.add(key);
+fields.add('hairState');
 fields.add('deform');
 fields.add('colorTone');
 fields.add('sheetScene');
@@ -227,6 +228,7 @@ const swimWords = /水着|ビキニ|スイムウェア|レオタード|swim|biki
 const swimLimited = s => !isAdult(s) && (s.wardrobe === swimwear || swimWords.test([s.wardrobeNote,...s.items.map(row => row.name)].join(' ')));
 const swimGroups = s => isAdult(s) ? wardrobeStyles[swimwear] : [swimCovered];
 const swimStyleOf = s => swimGroups(s).some(([,items]) => items.includes(s.wardrobeStyle)) ? s.wardrobeStyle : isAdult(s) ? swimwear : swimCovered[1][0];
+const isShaved = s => s.hairstyle === choices.hairstyle.at(-1);
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
 // カラー表現：明示指定 > 用途プリセットの推奨
 const colorToneOf = s => choices.colorTone.includes(s.colorTone) ? s.colorTone : usagePreset(s)?.tone || '';
@@ -347,6 +349,7 @@ function render() {
   input(appearance,'skinArea','肌の特徴の部位','例：左頬');
   if (state.mode === 'art') input(appearance,'artSkin','肌の特徴の描き方','例：薄い色面で表現');
   select(appearance,'hairstyle','髪型');
+  select(appearance,'hairState','髪の状態');
   select(appearance,'bangs','前髪');
   select(appearance,'dye','ヘアカラー加工');
   select(appearance,'hairColor','髪色','color');
@@ -523,7 +526,7 @@ function build(s) {
     describe(pair('まつげ','eyelashes'),value(s.lashes)),
     describe(pair('涙袋','under-eye bags'),value(s.eyeBags)),
     describe(pair('化粧','makeup'),value(s.makeup)),
-    describe(pair('髪','hair'),join([value(s.hairstyle),value(s.bangs),value(s.dye),value(s.hairColor),s.hairNote])),
+    describe(pair('髪','hair'),join([value(s.hairstyle),value(s.hairState),value(s.bangs),value(s.dye),value(s.hairColor),s.hairNote])),
   ];
   const clothes = [
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? value(s.schoolPreset) :
@@ -592,6 +595,7 @@ function build(s) {
   if (purpose !== 'sheet' && s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   if (s.mood?.startsWith('ハイキー') && s.finishEffect?.startsWith('ローキー|')) warnings.push('光の当たり方「ハイキー」と仕上げ効果「ローキー」が競合しています');
+  if (s.hairState && isShaved(s)) warnings.push(`髪型「坊主」と髪の状態「${s.hairState.split('|')[0]}」が競合しています`);
   if (s.height && !height) warnings.push(`身長には${heightRange[0]}～${heightRange[1]}の整数を入力してください`);
   if (limited) warnings.push('成人と確認できない人物の水着のため、体を覆う種類に限定し、体形・体の比率と衣装の自由入力は出力していません');
   warnings.push(...deformConflicts(s));
@@ -753,7 +757,7 @@ const gachaKeep = ['mode','deform','purpose','colorTone','platform','language','
 const gachaLevels = {
   light: ['age','gender','build','hairstyle','hairColor','wardrobe','expression','scene'],
   normal: ['height','body','bangs','season','gaze','gesture','timeOfDay','mood','framing','style'],
-  rich: ['weather','sceneSeason','skin','dye','irisColor','lashes','makeup','cameraDirection','cameraAngle','finishEffect'],
+  rich: ['weather','sceneSeason','skin','hairState','dye','irisColor','lashes','makeup','cameraDirection','cameraAngle','finishEffect'],
 };
 let gachaLevel = 'normal';
 let gachaBefore = null;
@@ -791,7 +795,8 @@ function drawGacha() {
         set('swimColor',pick(choices.swimColor));
         set('swimPattern',pick(choices.swimPattern));
       }
-    } else if (key === 'height') {
+    } else if (key === 'hairState' && isShaved(next)) continue;
+    else if (key === 'height') {
       const [low,high] = [[105,145],[145,180]][choices.age.indexOf(next.age)] || [148,188];
       next.height = String(low + Math.floor(Math.random() * (high - low + 1)));
       result.push(heightText(next.height,false));

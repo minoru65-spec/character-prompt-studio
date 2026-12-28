@@ -33,6 +33,7 @@ const choices = {
     ['マクロ（等倍接写）','1:1 macro lens for extreme close-up detail','macro-style composition emphasizing minute details'],
   ],
   hairstyle: ['ベリーショート|very short cropped hair','ショート|short hair','ピクシーカット|pixie cut','前下がりボブ|angled bob','切りっぱなしボブ|blunt bob','ミディアムレイヤー|medium-length layered hair','肩までのウェーブ|shoulder-length wavy hair','ロングストレート|long straight hair','ロングカール|long curly hair','ポニーテール|ponytail','ツインテール|twin tails','三つ編み|braided hair','お団子|hair in a bun','ハーフアップ|half-up hairstyle','センターパート|center-parted hair','サイドパート|side-parted hair','刈り上げ|undercut','坊主|buzz cut'],
+  hairState: ['寝起き（寝ぐせ）|bed head, hair flattened on one side with strands sticking up from sleep','バサバサ（乾燥して広がった髪）|dry, frizzy, rough hair with split ends and flyaway strands','無精（伸ばしっぱなし）|unkempt, overgrown hair left uncut and uncombed','風呂上がり（濡れた髪）|damp, freshly washed hair after a bath, wet strands clinging together'],
   bangs: ['前髪なし|no bangs','ぱっつん|straight blunt bangs','シースルーバング|wispy see-through bangs','斜め流し|side-swept bangs','カーテンバング|curtain bangs'],
   blur: ['なし|crisp image without blur','弱い背景ぼけ|subtle background blur, face in sharp focus','強い背景ぼけ|strong background blur, face in sharp focus','前景ぼけ|soft foreground blur, subject in focus','動きぶれ|localized motion blur'],
   grime: ['清潔|clean and well kept','軽い着用感|slight signs of wear','汗|sweat','ほこり|dust','泥汚れ|mud stains','強い汚れ|heavy grime'],
