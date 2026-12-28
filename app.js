@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const defaults = () => ({
-  mode:'photo', purpose:'', age:choices.age[2], platform:'gpt', language:'ja', nationality:'JP',
+  mode:'photo', purpose:'', age:'25', platform:'gpt', language:'ja', nationality:'JP',
   photoStyle:choices.photoStyle[0], artStyle:choices.artStyle[0],
   faces:[], items:[], overrides:{}, negativeText:{photo:'', art:''},
 });
@@ -67,6 +67,7 @@ const countries = new Intl.DisplayNames(['ja'], {type:'region',fallback:'none'})
 const countryEnglish = new Intl.DisplayNames(['en'], {type:'region',fallback:'none'});
 const countryCodes = 'JP KR CN TW HK MO MN VN TH ID MY SG PH KH LA MM BN TL IN PK BD NP BT LK MV AF IR IQ IL PS JO LB SY SA AE QA OM KW BH YE TR AM AZ GE KZ KG TJ TM UZ AU NZ FJ PG WS TO TV NR KI MH FM PW SB VU US CA MX GT BZ SV HN NI CR PA CU DO HT JM BS BB TT AG DM GD KN LC VC AR BR CL PE BO PY UY CO VE EC GY SR IS NO SE FI DK GB IE FR DE ES PT IT NL BE LU CH AT LI MC AD SM VA MT GR CY PL CZ SK HU RO BG HR SI RS BA ME MK AL XK EE LV LT UA MD BY RU MA DZ TN LY EG SD SS ET ER DJ SO KE UG TZ RW BI CD CG GA GQ CM CF TD NG NE BJ TG GH CI BF ML SN GM GN GW SL LR MR CV ST AO ZM ZW MW MZ NA BW ZA LS SZ MG MU SC KM'.split(' ');
 const countryList = countryCodes.map(code => [code, countries.of(code) || code]).sort((a,b) => a[1].localeCompare(b[1],'ja'));
+const nationalityNames = (s,en) => (s.nationality || '').split(',').filter(code => countryCodes.includes(code)).map(code => en ? countryEnglish.of(code) : countries.of(code));
 
 function field(parent, target, key, label, options, config = {}) {
   const wrapper = node('label', label, config.check ? 'check wide' : config.wide ? 'wide' : '');
@@ -228,9 +229,15 @@ function heightText(cm,en) {
   const inches = Math.round(cm / 2.54);
   return `${cm} cm tall (${Math.floor(inches / 12)}'${inches % 12}\")`;
 }
-// 年齢帯が20代以上で、職業・補足にも未成年を示す言葉がないときだけ成人として扱う
+// 年齢（数字）：未記入や範囲外は null。以前の履歴の「年齢帯」はそのままの言葉で出力する
+const ageMax = 120;
+const ageOf = s => /^\d+$/.test(s.age || '') && Number(s.age) <= ageMax ? Number(s.age) : null;
+const ageBandOf = s => choices.age.includes(s.age) ? s.age : '';
+const ageText = (age,en) => en ? (age ? `${age} years old` : 'baby under one year old') : `${age}歳`;
+const adultAge = 18;
+// 18歳以上（旧データは20代以上）で、職業・補足にも未成年を示す言葉がないときだけ成人として扱う
 const minorWords = /小学生|中学生|高校生|女子高|男子高|園児|幼児|児童|未成年|少女|少年|子供|子ども|(?<![a-z])(?:JK|JC|JS|DK)(?![a-z])|(?<!\d)(?:\d|1[0-7])\s*(?:歳|才|years?[ -]old|yo\b)|\b(?:child|kid|teen(?:ager|age)?|minor|underage|school ?(?:girl|boy)|(?:middle|high) school (?:student|girl|boy))\b/i;
-const isAdult = s => choices.age.indexOf(s.age) >= 2 && !minorWords.test(`${s.occupation || ''} ${s.profileNote || ''}`.normalize('NFKC'));
+const isAdult = s => (ageOf(s) === null ? choices.age.indexOf(s.age) >= 2 : ageOf(s) >= adultAge) && !minorWords.test(`${s.occupation || ''} ${s.profileNote || ''}`.normalize('NFKC'));
 const swimWords = /水着|ビキニ|スイムウェア|レオタード|swim|bikini|leotard/i;
 // 成人と確認できない人物の水着：体を覆う種類に限り、体つきの指定や衣装の自由入力は出力しない
 const swimLimited = s => !isAdult(s) && (s.wardrobe === swimwear || swimWords.test([s.wardrobeNote,...s.items.map(row => row.name)].join(' ')));
@@ -240,6 +247,18 @@ const isShaved = s => s.hairstyle === choices.hairstyle.at(-1);
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
 // カラー表現：明示指定 > 用途プリセットの推奨
 const colorToneOf = s => choices.colorTone.includes(s.colorTone) ? s.colorTone : usagePreset(s)?.tone || '';
+// 設定シートに文字で記載するプロフィール（年齢・身長・国籍）。空欄の項目は載せない
+function sheetProfile(s,en) {
+  const age = ageOf(s);
+  const band = ageBandOf(s).split('|');
+  const height = heightOf(s);
+  const nations = nationalityNames(s,en).join(en ? ', ' : '・');
+  return [
+    (age !== null || band[0]) && (en ? `Age: ${age ?? band[1]}` : `年齢：${age === null ? band[0] : ageText(age,false)}`),
+    height && (en ? `Height: ${height} cm` : `身長：${height}cm`),
+    nations && (en ? `Nationality: ${nations}` : `国籍：${nations}`),
+  ].filter(Boolean);
+}
 function usageConflicts(s) {
   const preset = usagePreset(s);
   if (!preset) return [];
@@ -260,7 +279,7 @@ function conflicts(s,key) {
   if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1) || s.irisColor === choices.irisColor.at(-1);
   if (key === 'blurFace') return s.blur === choices.blur.at(-1) || focusAwayFromFace(s);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
-  if (key === 'text') return /ラベル|注釈|文字入れ|caption|labels?/i.test(`${s.shotNote || ''} ${s.expressionNote || ''}`);
+  if (key === 'text') return purposeKey(s) === 'sheet' && sheetProfile(s,false).length > 0 || /ラベル|注釈|文字入れ|caption|labels?/i.test(`${s.shotNote || ''} ${s.expressionNote || ''}`);
   if (key === 'logo') return purposeKey(s) === 'logo' || /ロゴ|logo/i.test(s.wardrobeNote || '') || s.items.some(row => /ロゴ|logo/i.test(row.name || ''));
   if (key === 'custom') return (
     (/ぼかし(?:を)?(?:禁止|なし)|no blur/i.test(custom) && Boolean(s.blur && s.blur !== choices.blur[0])) ||
@@ -317,6 +336,48 @@ function renderNegatives() {
     group.append(row);
   }
 }
+function renderWardrobe() {
+  const wardrobe = $('wardrobe');
+  wardrobe.replaceChildren();
+  select(wardrobe,'wardrobe','服装カテゴリ','wardrobe',{refresh:true});
+  const groupedField = (key,label,groups) => {
+    const control = field(wardrobe,state,key,label,fixedOptions(groups.flatMap(([,items]) => items)));
+    if (groups.some(([name]) => name)) {
+      const current = control.value;
+      control.replaceChildren(new Option('指定なし',''), ...groups.map(([name,items]) => {
+        const group = document.createElement('optgroup');
+        group.label = name;
+        group.append(...items.map(item => new Option(item.split('|')[0], item)));
+        return group;
+      }));
+      control.value = current;
+    }
+    return control;
+  };
+  if (state.wardrobe === swimwear) {
+    const styleControl = groupedField('wardrobeStyle','水着の種類',swimGroups(state));
+    if (!isAdult(state)) hint(styleControl,'年齢が17歳以下か未記入（または職業・補足に未成年を示す言葉がある）ため、体を覆うタイプだけを表示。体形・体の比率と衣装の自由入力はプロンプトに入らない。');
+    select(wardrobe,'swimColor','水着の色');
+    select(wardrobe,'swimPattern','水着の柄');
+  } else if (wardrobeStyles[state.wardrobe]) groupedField('wardrobeStyle','スタイル',wardrobeStyles[state.wardrobe]);
+  const parts = wardrobeParts[state.wardrobe];
+  const school = state.wardrobe === choices.wardrobe[0];
+  const partFields = () => {
+    groupedField('wardrobeTop','トップス',parts.top);
+    groupedField('wardrobeBottom','ボトムス',parts.bottom);
+  };
+  if (parts && !school) partFields();
+  select(wardrobe,'season','季節');
+  if (state.wardrobe === choices.wardrobe[0]) {
+    select(wardrobe,'schoolPreset','コトワザ学園の制服','schoolPreset',{refresh:true});
+    if (!state.schoolPreset) {
+      select(wardrobe,'uniform','制服の種類');
+      partFields();
+    }
+    field(wardrobe,state,'schoolBag','通学かばん（紺のバッグかリュック・チャーム付き）',null,{check:true});
+  }
+  field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
+}
 function render() {
   for (const id of ['profile','appearance','wardrobe','scene','expression','finish','size','format','negative-text']) $(id).replaceChildren();
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
@@ -339,6 +400,7 @@ function render() {
     return group;
   }));
   purposeControl.value = state.purpose;
+  if (purposeKey(state) === 'sheet') hint(purposeControl,'下の年齢・身長・国籍が、シートの中に文字で記載される。空欄の項目は載らない。');
   if (purposeKey(state) === 'sheet') {
     hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
       '「使用する」にすると、人物が白い回転台の上で1周する動画用のプロンプトを、設定シートのプロンプトとは別に出力する。');
@@ -354,15 +416,18 @@ function render() {
   }
   const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
   hint(toneControl,'色の扱い。「用途に合わせる」なら用途ごとのおすすめの色がプロンプトに入る。シルエットやピクセルアートは「構図・質感・仕上げ」のスタイルから選ぶ。');
-  select(profile,'age','年齢帯','age',{refresh:true});
+  const ageControl = field(profile,state,'age','年齢（歳）',null,{max:ageMax,placeholder:'例：25'});
+  if (ageBandOf(state)) hint(ageControl,`保存時の年齢帯「${state.age.split('|')[0]}」を使用中。数字を入れると置き換わる。`);
   select(profile,'gender','性別表現');
   hint(field(profile,state,'height','身長（cm）',null,{max:heightRange[1],placeholder:'例：165'}),'空欄なら出力しない。画像AIは数値どおりに描き分けるとは限らないため、目安として伝わる。');
   select(profile,'build','体形');
   select(profile,photo?'photoBody':'artBody',photo?'体の比率・体格の補足':'頭身');
-  input(profile,'occupation','職業・立場');
+  const occupationControl = input(profile,'occupation','職業・立場');
   field(profile,state,'nationality','国籍（Ctrl / ⌘ で複数選択）',countryList,{multiple:true,required:true,wide:true});
-  field(profile,state,'includeNationality','国籍をプロンプトに含める',null,{check:true});
-  input(profile,'profileNote','人物の補足・言語など');
+  field(profile,state,'includeNationality',purposeKey(state) === 'sheet' ? '国籍を人物の説明にも含める（シートへの記載とは別）' : '国籍をプロンプトに含める',null,{check:true});
+  const noteControl = input(profile,'profileNote','人物の補足・言語など');
+  // 年齢や未成年を示す言葉で水着の選択肢が変わるため、入力中の欄はそのままに衣装欄だけ描き直す
+  for (const control of [ageControl,occupationControl,noteControl]) control.addEventListener('input',renderWardrobe);
 
   const appearance = $('appearance');
   select(appearance,'skin','肌の質感・ダメージ');
@@ -376,45 +441,7 @@ function render() {
   select(appearance,'hairColor','髪色','color');
   input(appearance,'hairNote','髪型・色の補足');
 
-  const wardrobe = $('wardrobe');
-  select(wardrobe,'wardrobe','服装カテゴリ','wardrobe',{refresh:true});
-  const groupedField = (key,label,groups) => {
-    const control = field(wardrobe,state,key,label,fixedOptions(groups.flatMap(([,items]) => items)));
-    if (groups.some(([name]) => name)) {
-      const current = control.value;
-      control.replaceChildren(new Option('指定なし',''), ...groups.map(([name,items]) => {
-        const group = document.createElement('optgroup');
-        group.label = name;
-        group.append(...items.map(item => new Option(item.split('|')[0], item)));
-        return group;
-      }));
-      control.value = current;
-    }
-    return control;
-  };
-  if (state.wardrobe === swimwear) {
-    const styleControl = groupedField('wardrobeStyle','水着の種類',swimGroups(state));
-    if (!isAdult(state)) hint(styleControl,'年齢帯が20代以上でない（または職業・補足に未成年を示す言葉がある）ため、体を覆うタイプだけを表示。体形・体の比率と衣装の自由入力はプロンプトに入らない。');
-    select(wardrobe,'swimColor','水着の色');
-    select(wardrobe,'swimPattern','水着の柄');
-  } else if (wardrobeStyles[state.wardrobe]) groupedField('wardrobeStyle','スタイル',wardrobeStyles[state.wardrobe]);
-  const parts = wardrobeParts[state.wardrobe];
-  const school = state.wardrobe === choices.wardrobe[0];
-  const partFields = () => {
-    groupedField('wardrobeTop','トップス',parts.top);
-    groupedField('wardrobeBottom','ボトムス',parts.bottom);
-  };
-  if (parts && !school) partFields();
-  select(wardrobe,'season','季節');
-  if (state.wardrobe === choices.wardrobe[0]) {
-    select(wardrobe,'schoolPreset','コトワザ学園の制服','schoolPreset',{refresh:true});
-    if (!state.schoolPreset) {
-      select(wardrobe,'uniform','制服の種類');
-      partFields();
-    }
-    field(wardrobe,state,'schoolBag','通学かばん（紺のバッグかリュック・チャーム付き）',null,{check:true});
-  }
-  field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
+  renderWardrobe();
 
   const finish = $('finish');
   select(finish,photo?'photoStyle':'artStyle','スタイル',photo?'photoStyle':'artStyle',{required:true});
@@ -553,10 +580,11 @@ function build(s) {
       pair('正方形のアイコン。顔を中央に置き、円形に切り抜ける余白を確保。','Square face-centered avatar, with safe margins for a circular crop.'),
     ...Object.fromEntries(usagePresets.map(preset => [preset.key,pair(preset.ja,preset.en)])),
   };
-  const nationalities = (s.nationality || '').split(',').filter(code => countryCodes.includes(code)).map(code => en ? countryEnglish.of(code) : countries.of(code));
+  const age = ageOf(s);
+  const profileText = purpose === 'sheet' ? sheetProfile(s,en) : [];
   const identity = [
-    value(s.age),value(s.gender),height && heightText(height,en),!limited && value(s.build),!limited && value(shape),
-    s.includeNationality ? describe(pair('国籍','nationality'),join(nationalities)) : '',
+    age === null ? value(ageBandOf(s)) : ageText(age,en),value(s.gender),height && heightText(height,en),!limited && value(s.build),!limited && value(shape),
+    s.includeNationality ? describe(pair('国籍','nationality'),join(nationalityNames(s,en))) : '',
     s.occupation,s.profileNote,
   ];
   const faces = [...s.faces].sort((a,b) => Number(!!b.pin) - Number(!!a.pin))
@@ -643,6 +671,7 @@ function build(s) {
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   if (s.mood?.startsWith('ハイキー') && s.finishEffect?.startsWith('ローキー|')) warnings.push('光の当たり方「ハイキー」と仕上げ効果「ローキー」が競合しています');
   if (s.hairState && isShaved(s)) warnings.push(`髪型「坊主」と髪の状態「${s.hairState.split('|')[0]}」が競合しています`);
+  if (s.age && age === null && !ageBandOf(s)) warnings.push(`年齢には0～${ageMax}の整数を入力してください`);
   if (s.height && !height) warnings.push(`身長には${heightRange[0]}～${heightRange[1]}の整数を入力してください`);
   if (limited) warnings.push('成人と確認できない人物の水着のため、体を覆う種類に限定し、体形・体の比率と衣装の自由入力は出力していません');
   warnings.push(...deformConflicts(s));
@@ -658,6 +687,9 @@ function build(s) {
   const deform = deformLevels[s.deform]?.[s.mode];
   const lines = [
     medium,deform && describe(pair('デフォルメ度','Stylization'),pair(deform[0],deform[1])),purposeDescriptions[purpose],
+    profileText.length && pair(
+      `シートの余白に、小さく読みやすい文字のプロフィール欄を1か所だけ入れ、次のとおり記載する：${profileText.map(text => `「${text}」`).join('')}。これ以外の文字は入れない。`,
+      `Include one small, clearly legible profile box in an empty margin of the sheet with exactly this text: ${profileText.map(text => `"${text}"`).join(', ')}. No other text anywhere.`),
     describe(pair('色の扱い','Color treatment'),value(tone)),
     s.mode === 'art' && describe(pair('描線','Linework'),join([value(s.lineWidth),value(s.linePressure)])),
     describe(pair('人物','Subject'),join(identity)),
@@ -711,7 +743,7 @@ function build(s) {
       identity:join(identity),details:join(details),clothes:join([...clothes,value(s.grime)]),
       background:s.sheetScene === choices.sheetScene.at(-1) ? 'plain seamless light gray backdrop, nothing else in the scene' : join(background),
       light:value(s.mood),effect:join(effect),
-      constraints:join([...rules.filter(([key]) => Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),custom && `avoid ${custom}`]),
+      constraints:join([...rules.filter(([key]) => key !== 'text' && Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),'no text or profile box',custom && `avoid ${custom}`]),
     };
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
     return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings,look};
@@ -854,7 +886,7 @@ function drawGacha() {
     if (sheet && key === 'scene') set('sheetScene',pick(choices.sheetScene));
     else if (sheet && ['timeOfDay','weather','sceneSeason'].includes(key)) continue;
     else if (key === 'wardrobe') {
-      const young = ['子ども|child','10代|teenager'].includes(next.age);
+      const young = !isAdult(next);
       const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && !(young && item === swimwear) && (young || ![0,9].includes(index)));
       set('wardrobe',pick(pool));
       if (next.wardrobe === choices.wardrobe[0]) set('uniform',pick(choices.uniform));
@@ -867,9 +899,14 @@ function drawGacha() {
         set('swimColor',pick(choices.swimColor));
         set('swimPattern',pick(choices.swimPattern));
       }
+    } else if (key === 'age') {
+      const [low,high] = pick([[6,12],[13,19],[20,29],[30,39],[40,49],[50,59],[60,80]]);
+      next.age = String(low + Math.floor(Math.random() * (high - low + 1)));
+      result.push(ageText(next.age,false));
     } else if (key === 'hairState' && isShaved(next)) continue;
     else if (key === 'height') {
-      const [low,high] = [[105,145],[145,180]][choices.age.indexOf(next.age)] || [148,188];
+      const age = ageOf(next);
+      const [low,high] = age < 13 ? [72 + age * 6,88 + age * 6] : age < 18 ? [145,180] : [148,188];
       next.height = String(low + Math.floor(Math.random() * (high - low + 1)));
       result.push(heightText(next.height,false));
     } else if (key === 'body') set(photo ? 'photoBody' : 'artBody',pick(choices[photo ? 'photoBody' : 'artBody']));
@@ -1216,6 +1253,7 @@ $('polish').onclick = async () => {
     `Rewrite the draft below into one polished, natural prompt written in ${lang}.`,
     'Keep every specified detail: the person, face, skin, hair, clothes, items, framing, camera, lighting, finish and constraints. Do not invent new attributes for the person. Remove repetition and the "label:" style, and order it from subject to composition to finish.',
     swimLimited(state) ? 'The person may be a minor: keep the swimwear modest and fully covering, and never add body-shape, revealing or suggestive details, even if the extra request asks for them.' : '',
+    purposeKey(state) === 'sheet' ? 'Keep the quoted profile-box text exactly as written, inside quotation marks, including its labels.' : '',
     p === 'mid' ? 'Keep the final Midjourney parameter line (--ar, --no, --stylize and so on) exactly as given, as the last line.' : '',
     p === 'hf' ? 'Write it as one flowing paragraph and end with the aspect ratio, for example "Aspect ratio: 9:16."' : '',
     p === 'gpt' ? 'Put the things to avoid in a short final sentence.' : '',
