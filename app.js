@@ -26,6 +26,7 @@ function normalize(value) {
 const fields = new Set('mode purpose age platform language gender nationality includeNationality occupation profileNote photoStyle artStyle photoBody artBody wardrobe uniform season wardrobeNote framing blur grime skin skinArea damage lenses lensEdge lensNote dye hairColor hairNote artSkin setting gesture mood shotNote ratio resolution'.split(' '));
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength','focus']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
+for (const key of ['height','swimColor','swimPattern']) fields.add(key);
 fields.add('deform');
 fields.add('colorTone');
 fields.add('sheetScene');
@@ -207,6 +208,25 @@ function purposeKey(s) {
 }
 // 設定シートの背景は専用の選択肢だけ。通常の背景設定は残したまま使わず、用途を戻すと復帰する
 const sheetSceneOf = s => choices.sheetScene.includes(s.sheetScene) ? s.sheetScene : choices.sheetScene[0];
+// 身長（cm）：空欄なら出力しない
+const heightRange = [30,300];
+const heightOf = s => {
+  const cm = Number(s.height);
+  return /^\d+$/.test(s.height || '') && cm >= heightRange[0] && cm <= heightRange[1] ? cm : 0;
+};
+function heightText(cm,en) {
+  if (!en) return `身長${cm}cm`;
+  const inches = Math.round(cm / 2.54);
+  return `${cm} cm tall (${Math.floor(inches / 12)}'${inches % 12}\")`;
+}
+// 年齢帯が20代以上で、職業・補足にも未成年を示す言葉がないときだけ成人として扱う
+const minorWords = /小学生|中学生|高校生|女子高|男子高|園児|幼児|児童|未成年|少女|少年|子供|子ども|(?<![a-z])(?:JK|JC|JS|DK)(?![a-z])|(?<!\d)(?:\d|1[0-7])\s*(?:歳|才|years?[ -]old|yo\b)|\b(?:child|kid|teen(?:ager|age)?|minor|underage|school ?(?:girl|boy)|(?:middle|high) school (?:student|girl|boy))\b/i;
+const isAdult = s => choices.age.indexOf(s.age) >= 2 && !minorWords.test(`${s.occupation || ''} ${s.profileNote || ''}`.normalize('NFKC'));
+const swimWords = /水着|ビキニ|スイムウェア|レオタード|swim|bikini|leotard/i;
+// 成人と確認できない人物の水着：体を覆う種類に限り、体つきの指定や衣装の自由入力は出力しない
+const swimLimited = s => !isAdult(s) && (s.wardrobe === swimwear || swimWords.test([s.wardrobeNote,...s.items.map(row => row.name)].join(' ')));
+const swimGroups = s => isAdult(s) ? wardrobeStyles[swimwear] : [swimCovered];
+const swimStyleOf = s => swimGroups(s).some(([,items]) => items.includes(s.wardrobeStyle)) ? s.wardrobeStyle : isAdult(s) ? swimwear : swimCovered[1][0];
 const usagePreset = s => usagePresets.find(preset => preset.option === s.purpose);
 // カラー表現：明示指定 > 用途プリセットの推奨
 const colorToneOf = s => choices.colorTone.includes(s.colorTone) ? s.colorTone : usagePreset(s)?.tone || '';
@@ -311,8 +331,9 @@ function render() {
   purposeControl.value = state.purpose;
   const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
   hint(toneControl,'色の扱い。「用途に合わせる」なら用途ごとのおすすめの色がプロンプトに入る。シルエットやピクセルアートは「構図・質感・仕上げ」のスタイルから選ぶ。');
-  select(profile,'age','年齢帯');
+  select(profile,'age','年齢帯','age',{refresh:true});
   select(profile,'gender','性別表現');
+  hint(field(profile,state,'height','身長（cm）',null,{max:heightRange[1],placeholder:'例：165'}),'空欄なら出力しない。画像AIは数値どおりに描き分けるとは限らないため、目安として伝わる。');
   select(profile,'build','体形');
   select(profile,photo?'photoBody':'artBody',photo?'体の比率・体格の補足':'頭身');
   input(profile,'occupation','職業・立場');
@@ -347,7 +368,12 @@ function render() {
     }
     return control;
   };
-  if (wardrobeStyles[state.wardrobe]) groupedField('wardrobeStyle','スタイル',wardrobeStyles[state.wardrobe]);
+  if (state.wardrobe === swimwear) {
+    const styleControl = groupedField('wardrobeStyle','水着の種類',swimGroups(state));
+    if (!isAdult(state)) hint(styleControl,'年齢帯が20代以上でない（または職業・補足に未成年を示す言葉がある）ため、体を覆うタイプだけを表示。体形・体の比率と衣装の自由入力はプロンプトに入らない。');
+    select(wardrobe,'swimColor','水着の色');
+    select(wardrobe,'swimPattern','水着の柄');
+  } else if (wardrobeStyles[state.wardrobe]) groupedField('wardrobeStyle','スタイル',wardrobeStyles[state.wardrobe]);
   const parts = wardrobeParts[state.wardrobe];
   const school = state.wardrobe === choices.wardrobe[0];
   const partFields = () => {
@@ -468,6 +494,8 @@ function build(s) {
     : (s.negativeSpace ? pair('ブロマイド風のイラスト。自然なポーズ。','Bromide-style character portrait illustration, relaxed pose.') :
       pair('ブロマイド風のイラスト。自然なポーズで、視線の先に余白を取る。','Bromide-style character portrait illustration, relaxed pose, breathing room in the direction of the gaze.'))
   ) : value(base);
+  const limited = swimLimited(s);
+  const height = heightOf(s);
   const shape = s.mode === 'photo' ? s.photoBody : s.artBody;
   const purpose = purposeKey(s);
   const purposeDescriptions = {
@@ -480,7 +508,7 @@ function build(s) {
   };
   const nationalities = (s.nationality || '').split(',').filter(code => countryCodes.includes(code)).map(code => en ? countryEnglish.of(code) : countries.of(code));
   const identity = [
-    value(s.age),value(s.gender),value(s.build),value(shape),
+    value(s.age),value(s.gender),height && heightText(height,en),!limited && value(s.build),!limited && value(shape),
     s.includeNationality ? describe(pair('国籍','nationality'),join(nationalities)) : '',
     s.occupation,s.profileNote,
   ];
@@ -500,6 +528,7 @@ function build(s) {
   const clothes = [
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? value(s.schoolPreset) :
       s.wardrobe === choices.wardrobe[0] && s.uniform ? value(s.uniform) :
+      s.wardrobe === swimwear ? value(swimStyleOf(s)) :
       styleList(s.wardrobe).includes(s.wardrobeStyle) ? value(s.wardrobeStyle) : value(s.wardrobe),
     ...(s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? [] : [
       partList(s.wardrobe,'top').includes(s.wardrobeTop) ? describe(pair('トップス','top'),value(s.wardrobeTop)) : '',
@@ -507,10 +536,12 @@ function build(s) {
     ]),
     s.wardrobe === choices.wardrobe[0] && s.schoolPreset ? '' : value(s.season),
     s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
-    s.wardrobeNote,
+    s.wardrobe === swimwear && describe(pair('水着の色','swimwear color'),value(s.swimColor)),
+    s.wardrobe === swimwear && describe(pair('水着の柄','swimwear pattern'),value(s.swimPattern)),
+    limited ? pair('体の線を強調しない、ゆとりのある健全な着こなし','modest, loose-fitting, age-appropriate, no emphasis on the body') : s.wardrobeNote,
     ...s.items.map(row => {
       const variant = itemVariants[row.slot]?.includes(row.variant) ? value(row.variant) : '';
-      const item = join([variant,row.name,value(row.color),value(row.material),value(row.pattern),value(row.fit),value(row.wear)]);
+      const item = join([variant,!limited && row.name,value(row.color),value(row.material),value(row.pattern),!limited && value(row.fit),value(row.wear)]);
       return row.slot ? describe(value(row.slot),item) || value(row.slot) : item;
     }),
   ];
@@ -561,6 +592,8 @@ function build(s) {
   if (purpose !== 'sheet' && s.sceneDensity?.startsWith('背景なし') && (s.scene || s.timeOfDay || s.weather || s.sceneSeason || s.setting)) warnings.push('「背景なし」と場所・時間帯などの背景指定が競合しています');
   if (s.framing === choices.framing.at(-1) && s.subjectScale === choices.subjectScale[0]) warnings.push('「ドアップ」と「人物を小さめに配置」が競合しています');
   if (s.mood?.startsWith('ハイキー') && s.finishEffect?.startsWith('ローキー|')) warnings.push('光の当たり方「ハイキー」と仕上げ効果「ローキー」が競合しています');
+  if (s.height && !height) warnings.push(`身長には${heightRange[0]}～${heightRange[1]}の整数を入力してください`);
+  if (limited) warnings.push('成人と確認できない人物の水着のため、体を覆う種類に限定し、体形・体の比率と衣装の自由入力は出力していません');
   warnings.push(...deformConflicts(s));
   warnings.push(...focusConflicts(s));
   warnings.push(...usageConflicts(s));
@@ -719,7 +752,7 @@ const gachaKeep = ['mode','deform','purpose','colorTone','platform','language','
   'midEnabled','midAspect','midNo','midRaw','midVersion',...midNumbers.flatMap(([flag]) => [`mid-${flag}`,`value-${flag}`])];
 const gachaLevels = {
   light: ['age','gender','build','hairstyle','hairColor','wardrobe','expression','scene'],
-  normal: ['body','bangs','season','gaze','gesture','timeOfDay','mood','framing','style'],
+  normal: ['height','body','bangs','season','gaze','gesture','timeOfDay','mood','framing','style'],
   rich: ['weather','sceneSeason','skin','dye','irisColor','lashes','makeup','cameraDirection','cameraAngle','finishEffect'],
 };
 let gachaLevel = 'normal';
@@ -746,7 +779,7 @@ function drawGacha() {
     else if (sheet && ['timeOfDay','weather','sceneSeason'].includes(key)) continue;
     else if (key === 'wardrobe') {
       const young = ['子ども|child','10代|teenager'].includes(next.age);
-      const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && (young || ![0,9].includes(index)));
+      const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && !(young && item === swimwear) && (young || ![0,9].includes(index)));
       set('wardrobe',pick(pool));
       if (next.wardrobe === choices.wardrobe[0]) set('uniform',pick(choices.uniform));
       else if (styleList(next.wardrobe).length) set('wardrobeStyle',pick(styleList(next.wardrobe)));
@@ -754,6 +787,14 @@ function drawGacha() {
         set('wardrobeTop',pick(partList(next.wardrobe,'top')));
         set('wardrobeBottom',pick(partList(next.wardrobe,'bottom')));
       }
+      if (next.wardrobe === swimwear) {
+        set('swimColor',pick(choices.swimColor));
+        set('swimPattern',pick(choices.swimPattern));
+      }
+    } else if (key === 'height') {
+      const [low,high] = [[105,145],[145,180]][choices.age.indexOf(next.age)] || [148,188];
+      next.height = String(low + Math.floor(Math.random() * (high - low + 1)));
+      result.push(heightText(next.height,false));
     } else if (key === 'body') set(photo ? 'photoBody' : 'artBody',pick(choices[photo ? 'photoBody' : 'artBody']));
     // 「半写実」は避けたい表現が自動で1行増えるため、ガチャでは選ばず、今「半写実」ならそのまま残す
     else if (key === 'style' && keepSemiReal) continue;
@@ -1097,6 +1138,7 @@ $('polish').onclick = async () => {
     `You refine image-generation prompts for ${platformNames[p] || platformNames.gpt}.`,
     `Rewrite the draft below into one polished, natural prompt written in ${lang}.`,
     'Keep every specified detail: the person, face, skin, hair, clothes, items, framing, camera, lighting, finish and constraints. Do not invent new attributes for the person. Remove repetition and the "label:" style, and order it from subject to composition to finish.',
+    swimLimited(state) ? 'The person may be a minor: keep the swimwear modest and fully covering, and never add body-shape, revealing or suggestive details, even if the extra request asks for them.' : '',
     p === 'mid' ? 'Keep the final Midjourney parameter line (--ar, --no, --stylize and so on) exactly as given, as the last line.' : '',
     p === 'hf' ? 'Write it as one flowing paragraph and end with the aspect ratio, for example "Aspect ratio: 9:16."' : '',
     p === 'gpt' ? 'Put the things to avoid in a short final sentence.' : '',

@@ -7,7 +7,7 @@ const choices = {
   photoBody: ['自然な比率|natural body proportions','モデル体型|long-legged fashion model proportions','小柄|petite build','筋肉質|muscular build','ふくよか|full build'],
   build: ['スリム|slim build','標準|medium build','肥満（大きめの体格）|large-bodied with a high body-fat build'],
   artBody: ['写実寄り・8頭身|realistic eight-head proportions','漫画体型・6頭身|stylized six-head manga proportions','デフォルメ・4頭身|stylized four-head proportions','SD・2頭身|two-head-tall chibi proportions'],
-  wardrobe: ['学生の制服|school uniform','カジュアル|casual outfit','ビジネス|business attire','フォーマル|formal attire','スポーツ|sportswear','作業着|workwear','和装|traditional Japanese clothing','ルームウェア|loungewear','職業の制服|work uniform','部活|school club attire','自由入力|custom attire'],
+  wardrobe: ['学生の制服|school uniform','カジュアル|casual outfit','ビジネス|business attire','フォーマル|formal attire','スポーツ|sportswear','作業着|workwear','和装|traditional Japanese clothing','ルームウェア|loungewear','職業の制服|work uniform','部活|school club attire','水着|swimwear','自由入力|custom attire'],
   season: ['春|spring clothes','夏|summer clothes','秋|autumn clothes','冬|winter clothes'],
   framing: ['全身|full-body framing','膝上|knees-up framing','腰上|waist-up framing','胸上|bust portrait','肩上|head-and-shoulders framing','顔アップ|face close-up','ドアップ|extreme facial close-up with the face filling the frame'],
   lineWidth: ['極細線|hairline-thin contours','細線|fine contours','中太線|medium-weight contours','太線|bold, thick contours','輪郭は太く、細部は細く|bold outer contours and fine interior lines','輪郭線なし（色面と陰影で形を描く）|lineless style with no outlines, forms defined only by color blocks and shading'],
@@ -393,6 +393,18 @@ const wardrobeParts = {
     ],
   },
 };
+// 水着（年齢を問わず選べるのは「体を覆うタイプ」だけ。それ以外は年齢帯が20代以上のときに表示）
+const swimwear = '水着|swimwear';
+const swimCovered = ['体を覆うタイプ',['長袖ラッシュガード＋膝丈サーフパンツ|long-sleeve rash guard with knee-length board shorts','長袖ラッシュガード＋レギンス|long-sleeve rash guard with full-length swim leggings','ウェットスーツ（長袖・長ズボン）|full-length wetsuit','Tシャツ＋ハーフパンツ（水遊び用）|loose T-shirt and knee-length shorts for water play','前を閉じたパーカー＋サーフパンツ|zipped-up beach hoodie with knee-length board shorts']];
+wardrobeStyles[swimwear] = [
+  ['ワンピース型',['ワンピース水着|classic one-piece swimsuit','スカート付きワンピース水着|skirted one-piece swimsuit','ハイネックのワンピース水着|high-neck one-piece swimsuit','レトロ風ワンピース水着|1950s retro-style one-piece swimsuit']],
+  ['セパレート型',['タンキニ|tankini swimsuit','ビキニ|bikini','フリルのビキニ|ruffled bikini','ハイウエストビキニ|high-waisted retro bikini','ビキニ＋パレオ|bikini with a sarong wrap','ビキニ＋ショートパンツ|bikini top with denim shorts']],
+  ['メンズ',['サーフパンツ（膝丈）|knee-length board shorts','ショート丈の水着|short swim trunks','サーフパンツ＋前開きシャツ|board shorts with an open short-sleeve shirt']],
+  ['競技・フィットネス',['競泳用ワンピース|competitive racing one-piece swimsuit','競泳用スパッツ|competitive jammer swim shorts','フィットネス水着（半袖・膝丈）|short-sleeve knee-length fitness swimsuit']],
+  swimCovered,
+];
+choices.swimColor = ['黒|black','白|white','紺|navy','赤|red','青|blue','水色|light blue','ターコイズ|turquoise','緑|green','黄|yellow','オレンジ|orange','ピンク|pink','紫|purple','パステルカラー|pastel colors','2色の切り替え|two-tone color blocking'];
+choices.swimPattern = ['無地|solid color','ボーダー|horizontal stripes','ストライプ|vertical stripes','水玉|polka dots','ギンガムチェック|gingham check','花柄|floral print','トロピカル柄|tropical print','ヤシの葉柄|palm leaf print','マリン柄|nautical print','幾何学模様|geometric print','グラデーション|color gradient','タイダイ|tie-dye'];
 const styleList = category => (wardrobeStyles[category] || []).flatMap(([,items]) => items);
 const partList = (category,part) => (wardrobeParts[category]?.[part] || []).flatMap(([,items]) => items);
 // Midjourneyのモデル（--v / --niji）
