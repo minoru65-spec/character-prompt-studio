@@ -100,12 +100,14 @@ choices.sheetScene = [
   '年季の入った何もない地下倉庫の一角|a corner of an old, weathered, completely empty underground warehouse',
   '背景なし（人物のみ）|no background, isolated figures only',
 ];
-// 用途「キャラクター設定シート」専用：Higgsfieldで作る360°ターンアラウンド動画の設定（10秒・3:4・音なしは固定）
+// 用途「キャラクター設定シート」専用：360°ターンアラウンド動画の設定（3:4・音なしは固定。長さはMidjourneyだけ9秒、ほかは10秒）
 // sizes と mute（音声オフの設定があるか）は、Higgsfieldのモデル一覧で2026-12-29に確認した値
+// Midjourneyは公式ドキュメントで同日確認：開始フレームの画像が必須、1本5秒＋延長1回4秒、SD 480p／HD 720p、使える指定は --motion --raw --loop --end --bs だけ
 const turnModels = {
   happy_wan:{label:'Happy Wan',sizes:['480p','720p'],mute:true},
   seedance_2_0_mini:{label:'Seedance 2.0 Mini',sizes:['480p','720p'],mute:true},
   muse_video_2_0:{label:'Muse Video 2.0',sizes:['720p'],mute:false},
+  midjourney:{label:'Midjourney',sizes:['480p','720p'],startFrame:true},
 };
 const turnSizes = ['480p','720p'];
 for (const [key,groups] of Object.entries(choiceGroups)) choices[key] = groups.flatMap(([,items]) => items);

@@ -218,6 +218,7 @@ const turnSizeOf = s => {
   const {sizes} = turnModels[turnModelOf(s)];
   return sizes.includes(s.turnSize) ? s.turnSize : sizes.at(-1);
 };
+const turnLength = s => turnModels[turnModelOf(s)].startFrame ? '9秒（5秒＋延長4秒）' : '10秒';
 // 身長（cm）：空欄なら出力しない
 const heightRange = [30,300];
 const heightOf = s => {
@@ -402,16 +403,16 @@ function render() {
   purposeControl.value = state.purpose;
   if (purposeKey(state) === 'sheet') hint(purposeControl,'下の年齢・身長・国籍が、シートの中に文字で記載される。空欄の項目は載らない。');
   if (purposeKey(state) === 'sheet') {
-    hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
+    hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield・Midjourney用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
       '「使用する」にすると、人物が白い回転台の上で1周する動画用のプロンプトを、設定シートのプロンプトとは別に出力する。');
     if (turnOn(state)) {
       state.turnModel = turnModelOf(state);
       state.turnSize = turnSizeOf(state);
-      const {label,sizes} = turnModels[state.turnModel];
+      const {label,sizes,startFrame} = turnModels[state.turnModel];
       field(profile,state,'turnModel','動画モデル',Object.entries(turnModels).map(([id,model]) => [id,model.label]),{required:true,refresh:true});
       const sizeControl = field(profile,state,'turnSize','動画の解像度',turnSizes.map(size => [size,size.toUpperCase()]),{required:true});
       for (const option of sizeControl.options) option.disabled = !sizes.includes(option.value);
-      hint(sizeControl,`10秒・3:4・音なしは固定。${sizes.length < turnSizes.length ? `${label}は${sizes.join('・').toUpperCase()}のみ対応。` : ''}`);
+      hint(sizeControl,`${turnLength(state)}・3:4・音なしは固定。${startFrame ? '720P（HD）はStandard以上のプランのFastモードのみ。' : ''}${sizes.length < turnSizes.length ? `${label}は${sizes.join('・').toUpperCase()}のみ対応。` : ''}`);
     }
   }
   const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
@@ -545,6 +546,34 @@ function buildTurnaround(s) {
     labeled('Constraints',look.constraints),
     'Completely silent video: no music, no speech, no sound effects',
   ].filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
+}
+
+// Midjourney用：動画は開始フレームの画像から作るため、回転台に立つ正面の静止画用と、動き用の2つに分ける
+function buildTurnaroundMid(s) {
+  const {look} = build({...s,platform:'hf'});
+  const labeled = (label,content) => content && `${label}: ${content}`;
+  const sentences = lines => lines.filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
+  const start = sentences([
+    look.medium,
+    'Full-body front view of one single person standing upright in a neutral pose at the center of a round white turntable platform, arms relaxed slightly away from the body, feet shoulder-width apart, neutral relaxed expression, mouth closed, looking straight ahead',
+    look.stylization,look.tone,look.linework,
+    labeled('Character',look.identity),
+    labeled('Face, skin and hair',look.details),
+    labeled('Wardrobe',look.clothes),
+    'Camera at chest height, straight-on, the entire body from head to feet and the whole platform in frame, centered, with a small margin',
+    labeled('Setting',look.background),
+    labeled('Lighting',look.light || 'soft, even studio lighting'),
+    look.effect,
+    look.custom && `Avoid the following appearance: ${look.custom}`,
+  ]);
+  const version = choices.midVersion.includes(s.midVersion) ? ` ${s.midVersion.split('|')[1]}` : '';
+  const motion = sentences([
+    'The round white turntable rotates slowly and continuously in one direction at a constant speed, turning the person through a full 360 degrees: front, side, back, other side, front again',
+    'The person is carried by the turntable and holds perfectly still in the same neutral pose, without stepping, turning the head or gesturing',
+    'Static locked-off camera, no pan, zoom or cuts, the whole body and platform always in frame',
+    'Face, hairstyle, outfit and background stay the same',
+  ]);
+  return {start:`${start} --ar 3:4${version} --no ${look.exclude.join(', ')}`,motion:`${motion} --motion low --raw`};
 }
 
 function build(s) {
@@ -743,6 +772,7 @@ function build(s) {
       identity:join(identity),details:join(details),clothes:join([...clothes,value(s.grime)]),
       background:s.sheetScene === choices.sheetScene.at(-1) ? 'plain seamless light gray backdrop, nothing else in the scene' : join(background),
       light:value(s.mood),effect:join(effect),
+      custom,exclude:['text',...rules.filter(([key,rule]) => key !== 'text' && Object.hasOwn(avoid.common,key) && rule[2]).map(([,rule]) => rule[1])],
       constraints:join([...rules.filter(([key]) => key !== 'text' && Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),'no text or profile box',custom && `avoid ${custom}`]),
     };
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
@@ -802,8 +832,19 @@ function showTurnaround() {
   $('result-title').textContent = on ? '画像用プロンプト（キャラクター設定シート）' : 'プロンプト';
   $('result-use').hidden = !on;
   if (!on) return;
-  const {label,mute} = turnModels[turnModelOf(state)];
-  $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ 10秒 ／ 3:4 ／ 音なし`;
+  const {label,mute,startFrame} = turnModels[turnModelOf(state)];
+  $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ ${turnLength(state)} ／ 3:4 ／ 音なし`;
+  $('turn-use').textContent = startFrame ? 'Midjourney用。①で静止画を作り、その画像を②で動かす。' : 'Higgsfieldの「動画」生成に貼り付けるプロンプト。';
+  $('turn-start-box').hidden = !startFrame;
+  $('turn-label').textContent = startFrame ? '② 動き用（動画）' : '出力プレビュー';
+  $('turn-copy').textContent = startFrame ? '② 動き用をコピー' : '動画用プロンプトをコピー';
+  if (startFrame) {
+    const {start,motion} = buildTurnaroundMid(state);
+    $('turn-start').value = start;
+    $('turn-result').value = motion;
+    $('turn-note').textContent = '①で作った画像を、Midjourneyの入力欄に「開始フレーム（Start Frame）」として入れ、②を貼り付けてください。設定シートの画像を開始フレームにすると、シートの絵がそのまま動くため使えません。1本は5秒なので、できた動画を②と同じ文で1回延長（Extend）すると約9秒になります。10秒ちょうどにはできません。Discordでは、②の先頭に画像のURL、末尾に --video を付けます。';
+    return;
+  }
   $('turn-note').textContent = `Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
     ? '音声の生成はオフにしてください。'
     : `${label}には音声をオフにする設定が見つかっていません。プロンプトで無音を指示しますが、音が付いた場合は動画の音声を消してください。`}`;
@@ -854,6 +895,7 @@ async function copyField(id,label,statusId) {
 }
 $('copy').onclick = () => copyField('result',turnOn(state) ? '画像用プロンプト' : 'プロンプト','copy-status');
 $('turn-copy').onclick = () => copyField('turn-result','動画用プロンプト','turn-status');
+$('turn-start-copy').onclick = () => copyField('turn-start','開始フレーム用プロンプト','turn-start-status');
 
 // ---------- 設定ガチャ ----------
 // 人物・衣装・背景などをランダムに決めてプロンプトを出す。出力まわりの設定（描画タイプ・デフォルメ度・用途・カラー表現・
