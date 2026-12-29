@@ -621,27 +621,18 @@ function render() {
   renderNegatives();
 }
 
-// 動画用プロンプト（英語）。設定シートと同じ人物・衣装・背景を使い、ポーズ・表情・カメラは回転台用に固定する
-function buildTurnaround(s) {
-  const {look} = build({...s,platform:'hf'});
-  const labeled = (label,content) => content && `${label}: ${content}`;
+// 動画用プロンプト（英語）。人物・衣装・画風・背景は添付する設定シートの画像で伝わるため、文章では繰り返さず、
+// 回転台の動き・カメラ・守ってほしいことだけを書く
+function buildTurnaround() {
   return [
     '360-degree character turntable video, one single continuous shot',
-    'Use the attached character reference sheet only as the reference for the character design: show one single person, never the sheet layout, multiple views or panels',
-    look.medium,look.stylization,look.tone,look.linework,
-    labeled('Character',look.identity),
-    labeled('Face, skin and hair',look.details),
-    labeled('Wardrobe',look.clothes),
+    'Use the attached character reference sheet as the only source for the character: match its face, hairstyle, outfit, accessories, colors, body proportions, art style and background exactly. Show one single person, never the sheet layout, multiple views, panels, text or profile box',
     'The character stands upright in a neutral pose at the center of a round white rotating platform, arms relaxed slightly away from the body, feet shoulder-width apart, neutral relaxed expression, mouth closed, eyes looking straight ahead relative to the body',
     'The platform turns slowly at a constant speed through exactly one full 360-degree rotation in 10 seconds: front, side, back, other side, and back to the same front view as the first frame. The character is carried by the platform and holds perfectly still, without stepping, turning the head or gesturing',
     'Locked-off camera at chest height, straight-on, no pan, zoom or cuts. The entire body from head to feet and the whole platform stay in frame, centered, with a small margin, in vertical 3:4 framing',
-    labeled('Setting',look.background),
-    labeled('Lighting',look.light || 'soft, even studio lighting that stays fixed while the character rotates'),
-    look.effect,
-    'Keep the face, hairstyle, outfit, accessories, colors and body proportions identical at every angle',
-    labeled('Constraints',look.constraints),
+    'The lighting stays fixed while the character rotates, and the character looks identical at every angle',
     'Completely silent video: no music, no speech, no sound effects',
-  ].filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
+  ].map(line => line + '.').join(' ');
 }
 
 function build(settings) {
@@ -836,19 +827,8 @@ function build(settings) {
     return {prompt:lines.map(line => /[.!?。]$/.test(line) ? line : line + (en ? '.' : '。')).join(en ? ' ' : ''),warnings};
   }
   if (s.platform === 'hf') {
-    // 360°ターンアラウンド動画が使う、ポーズ・構図を含まない見た目の情報
-    const look = {
-      medium:base?.startsWith('ブロマイド|') ? (s.mode === 'photo' ? 'Polished portrait photography style' : 'Polished character portrait illustration style') : medium,
-      stylization:deform && describe('Stylization',deform[1]),
-      tone:describe('Color treatment',value(tone)),
-      linework:s.mode === 'art' && describe('Linework',join([value(s.lineWidth),value(s.linePressure)])),
-      identity:join(identity),details:join(details),clothes:join([...clothes,value(s.grime)]),
-      background:s.sheetScene === choices.sheetScene.at(-1) ? 'plain seamless light gray backdrop, nothing else in the scene' : join(background),
-      light:value(s.mood),effect:join(effect),
-      constraints:join([...rules.filter(([key]) => key !== 'text' && Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),'no text or profile box',custom && `avoid ${custom}`]),
-    };
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
-    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings,look};
+    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings};
   }
   return {prompt:lines.join('\n'),warnings};
 }
@@ -906,10 +886,10 @@ function showTurnaround() {
   if (!on) return;
   const {label,mute} = turnModels[turnModelOf(state)];
   $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ 10秒 ／ 3:4 ／ 音なし`;
-  $('turn-note').textContent = `Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
+  $('turn-note').textContent = `人物・衣装・画風・背景は設定シートの画像から読み取らせるため、このプロンプトには書いていません。Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として必ず添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
     ? '音声の生成はオフにしてください。'
     : `${label}には音声をオフにする設定が見つかっていません。プロンプトで無音を指示しますが、音が付いた場合は動画の音声を消してください。`}`;
-  $('turn-result').value = buildTurnaround(state);
+  $('turn-result').value = buildTurnaround();
 }
 function loadSettings(value) {
   state = normalize(value);
