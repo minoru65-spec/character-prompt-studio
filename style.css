@@ -17,6 +17,8 @@ summary{cursor:pointer}
 summary::marker{color:var(--accent)}
 .mode{display:flex;gap:.65rem}
 legend{padding:0 .45rem;color:var(--muted);font-size:.875rem}
+.mode:has(.mode-reset){flex-wrap:wrap}
+.mode-reset{flex-basis:100%;margin-top:0}
 .mode label{flex:1;border:1px solid var(--line);border-radius:9px;padding:.6rem;display:flex;align-items:center;justify-content:center;gap:.55rem;cursor:pointer}
 .mode label:has(:checked){background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:750}
 #size{margin-top:0}

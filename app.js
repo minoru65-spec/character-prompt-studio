@@ -1028,18 +1028,18 @@ function applySettings(next) {
   isEdited = false;
   render();
   update();
-  $('gacha-undo').hidden = false;
+  $('gacha-undo').hidden = $('undo-top').hidden = false;
 }
 for (const radio of document.querySelectorAll('input[name=gacha-level]')) {
   radio.onchange = () => { gachaLevel = radio.value; };
 }
 $('gacha').onclick = drawGacha;
-$('reset-all').onclick = () => {
+$('reset-all').onclick = $('reset-top').onclick = () => {
   applySettings(defaults());
   $('gacha-result').textContent = '';
   $('status').textContent = 'すべての設定を初期状態に戻しました。';
 };
-$('gacha-undo').onclick = () => {
+$('gacha-undo').onclick = $('undo-top').onclick = () => {
   if (!gachaBefore) return;
   state = normalize(gachaBefore);
   gachaBefore = null;
@@ -1047,7 +1047,7 @@ $('gacha-undo').onclick = () => {
   render();
   update();
   $('gacha-result').textContent = '';
-  $('gacha-undo').hidden = true;
+  $('gacha-undo').hidden = $('undo-top').hidden = true;
   $('status').textContent = '1つ前の設定に戻しました。';
 };
 
