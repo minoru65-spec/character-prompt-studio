@@ -13,6 +13,8 @@ function normalize(value) {
   }
   // 旧「用途：ブロマイド」はスタイルへ移動したため、用途は指定なしに読み替える
   if (typeof result.purpose === 'string' && result.purpose.startsWith('ブロマイド|')) result.purpose = '';
+  // バージョンの表示名は更新されるため、保存済みの設定は --v / --niji の番号で照合する
+  if (result.midVersion) result.midVersion = choices.midVersion.find(option => option.split('|')[1] === String(result.midVersion).split('|')[1]) || '';
   for (const [key, keys] of [['faces',['part','trait','text','pin']],['items',['slot','variant','name','color','material','pattern','fit','wear']]]) {
     result[key] = Array.isArray(value[key]) ? value[key].filter(row => row && typeof row === 'object').slice(0,100).map(row =>
       Object.fromEntries(keys.filter(k => typeof row[k] === 'string' || typeof row[k] === 'boolean').map(k => [k,row[k]]))) : [];
@@ -509,7 +511,7 @@ function render() {
     checkbox('midNo','除外対象を付ける（--no）',true);
     checkbox('midRaw','Rawモード（--raw）');
     hint(select(settings,'midVersion','モデルのバージョン','midVersion',{disabled:!enabled}),
-      '画像を作るAIモデルの世代。指定なしなら最新のV8.2で生成。niji はアニメ・イラストが得意なモデル。');
+      '画像を作るAIモデルの世代。指定なしならMidjourney側の既定（2026年12月時点はV9）で生成。niji はアニメ・イラストが得意なモデル。');
     for (const [flag,label,max,defaultValue] of midNumbers) {
       checkbox(`mid-${flag}`,`${label}（--${flag}）`);
       const key = `value-${flag}`;
