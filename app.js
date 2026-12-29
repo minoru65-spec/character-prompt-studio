@@ -15,6 +15,8 @@ function normalize(value) {
   if (typeof result.purpose === 'string' && result.purpose.startsWith('ブロマイド|')) result.purpose = '';
   // バージョンの表示名は更新されるため、保存済みの設定は --v / --niji の番号で照合する
   if (result.midVersion) result.midVersion = choices.midVersion.find(option => option.split('|')[1] === String(result.midVersion).split('|')[1]) || '';
+  // 涙袋「あり」は、クマに見えにくい英語表現へ差し替えた
+  if (String(result.eyeBags || '').startsWith('あり|')) result.eyeBags = choices.eyeBags[0];
   for (const [key, keys] of [['faces',['part','trait','text','pin']],['items',['slot','variant','name','color','material','pattern','fit','wear']]]) {
     result[key] = Array.isArray(value[key]) ? value[key].filter(row => row && typeof row === 'object').slice(0,100).map(row =>
       Object.fromEntries(keys.filter(k => typeof row[k] === 'string' || typeof row[k] === 'boolean').map(k => [k,row[k]]))) : [];
@@ -29,6 +31,7 @@ const fields = new Set('mode purpose age platform language gender nationality in
 for (const key of ['hairstyle','bangs','build','gaze','expression','cameraAngle','cameraLens','cameraDirection','cameraTilt','finishStrength','focus']) fields.add(key);
 for (const key of ['lineWidth','linePressure','placement','subjectScale','negativeSpace']) fields.add(key);
 for (const key of ['height','swimColor','swimPattern']) fields.add(key);
+for (const key of ['eyeBagSize','eyeBagShade','wardrobeWear','chaosBody','chaosLevel','chaosTouch']) fields.add(key);
 fields.add('hairState');
 fields.add('deform');
 fields.add('colorTone');
@@ -68,7 +71,7 @@ function fixedOptions(values) {
 const countries = new Intl.DisplayNames(['ja'], {type:'region',fallback:'none'});
 const countryEnglish = new Intl.DisplayNames(['en'], {type:'region',fallback:'none'});
 const countryCodes = 'JP KR CN TW HK MO MN VN TH ID MY SG PH KH LA MM BN TL IN PK BD NP BT LK MV AF IR IQ IL PS JO LB SY SA AE QA OM KW BH YE TR AM AZ GE KZ KG TJ TM UZ AU NZ FJ PG WS TO TV NR KI MH FM PW SB VU US CA MX GT BZ SV HN NI CR PA CU DO HT JM BS BB TT AG DM GD KN LC VC AR BR CL PE BO PY UY CO VE EC GY SR IS NO SE FI DK GB IE FR DE ES PT IT NL BE LU CH AT LI MC AD SM VA MT GR CY PL CZ SK HU RO BG HR SI RS BA ME MK AL XK EE LV LT UA MD BY RU MA DZ TN LY EG SD SS ET ER DJ SO KE UG TZ RW BI CD CG GA GQ CM CF TD NG NE BJ TG GH CI BF ML SN GM GN GW SL LR MR CV ST AO ZM ZW MW MZ NA BW ZA LS SZ MG MU SC KM'.split(' ');
-const countryList = countryCodes.map(code => [code, countries.of(code) || code]).sort((a,b) => a[1].localeCompare(b[1],'ja'));
+const countryList = countryCodes.map(code => [code, countries.of(code) || code]).sort((a,b) => (b[0] === 'JP') - (a[0] === 'JP') || a[1].localeCompare(b[1],'ja'));
 const nationalityNames = (s,en) => (s.nationality || '').split(',').filter(code => countryCodes.includes(code)).map(code => en ? countryEnglish.of(code) : countries.of(code));
 
 function field(parent, target, key, label, options, config = {}) {
@@ -100,6 +103,7 @@ function field(parent, target, key, label, options, config = {}) {
   }
   if (!config.check) wrapper.append(control);
   control.disabled = !!config.disabled;
+  if (target === state) lockForSheet(control,key);
   parent.append(wrapper);
   control.addEventListener(options || config.check ? 'change' : 'input', () => {
     target[key] = config.check ? control.checked : config.multiple
@@ -111,19 +115,72 @@ function field(parent, target, key, label, options, config = {}) {
   });
   return control;
 }
+function groupOptions(control,groups,required) {
+  const current = control.value;
+  control.replaceChildren(...(required ? [] : [new Option('指定なし','')]), ...groups.map(([name,items]) => {
+    const group = document.createElement('optgroup');
+    group.label = name;
+    group.append(...items.map(item => new Option(item.split('|')[0], item)));
+    return group;
+  }));
+  control.value = current;
+  return control;
+}
 function select(parent,key,label,optionKey=key,config={}) {
   const control = field(parent,state,key,label,fixedOptions(choices[optionKey]),config);
   if (choiceGroups[optionKey]) {
-    const current = control.value;
-    control.replaceChildren(...(config.required ? [] : [new Option('指定なし','')]), ...choiceGroups[optionKey].map(([name,items]) => {
-      const group = document.createElement('optgroup');
-      group.label = name;
-      group.append(...items.map(item => new Option(item.split('|')[0], item)));
-      return group;
-    }));
-    control.value = current;
+    groupOptions(control,choiceGroups[optionKey],config.required);
+    lockForSheet(control,key);
   }
   return control;
+}
+// 用途「キャラクター設定シート」と矛盾する項目・選択肢をグレーにする。元の設定は state に残し、用途を戻すと復帰する
+const sheetBlocks = (key,item) => !!item && !!sheetBlocked[key]?.(String(item).split('|')[0]);
+function lockForSheet(control,key) {
+  if (purposeKey(state) !== 'sheet') return;
+  if (sheetLocked.has(key)) {
+    control.disabled = true;
+    control.value = '';
+  } else if (sheetBlocked[key]) {
+    for (const option of control.options) option.disabled = sheetBlocks(key,option.value);
+    if (sheetBlocks(key,state[key])) control.value = '';
+  }
+}
+function sheetSafe(s) {
+  if (purposeKey(s) !== 'sheet') return s;
+  const safe = {...s};
+  for (const key of sheetLocked) safe[key] = '';
+  for (const key of Object.keys(sheetBlocked)) if (sheetBlocks(key,safe[key])) safe[key] = '';
+  for (const [key,style] of Object.entries(sheetStyle)) safe[key] ||= style;
+  return safe;
+}
+const splitPicks = raw => String(raw || '').split('\n').filter(Boolean);
+// 複数選べるボタン。同時に選べない組み合わせは、後から選んだほうに入れ替わる。値は改行区切りで保存する
+function picks(parent,target,key,label,options,exclusive) {
+  const group = node('div','','picks wide');
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',label);
+  group.append(node('span',`${label}（複数選択可）`,'picks-label'));
+  const boxes = new Map();
+  for (const option of [...options,...splitPicks(target[key]).filter(item => !options.includes(item))]) {
+    const name = option.split('|')[0];
+    const chip = node('label','','pick');
+    const box = node('input');
+    box.type = 'checkbox';
+    box.checked = splitPicks(target[key]).includes(option);
+    chip.append(box,node('span',name));
+    boxes.set(option,box);
+    box.addEventListener('change',() => {
+      if (box.checked) for (const set of exclusive) if (set.includes(name)) {
+        for (const [other,otherBox] of boxes) if (otherBox !== box && set.includes(other.split('|')[0])) otherBox.checked = false;
+      }
+      target[key] = [...boxes].filter(([,item]) => item.checked).map(([item]) => item).join('\n');
+      update();
+    });
+    group.append(chip);
+  }
+  group.append(node('small','両立しない組み合わせは、後から選んだほうに入れ替わる。','hint'));
+  parent.append(group);
 }
 function input(parent,key,label,placeholder='') {
   return field(parent,state,key,label,null,{placeholder});
@@ -145,6 +202,7 @@ function listRows(id, rows, draw) {
   }
 }
 // 顔のパーツ：部位ごとに同列の折りたたみ項目。開閉状態は再描画しても保つ。
+const hasEyeBags = s => s.eyeBags === choices.eyeBags[0];
 const openParts = new Set();
 const shown = (...values) => values.filter(Boolean).map(v => String(v).split('|')[0]).join('・');
 function partBox(parent,key,label,summary,draw) {
@@ -171,10 +229,8 @@ function renderFaces() {
   };
   const standard = part => {
     const row = partRow(part);
-    partBox(group,part,part.split('|')[0],() => shown(row.trait,row.text,row.pin && '優先'),grid => {
-      const traits = [...faceTraitCommon,...(faceTraits[part] || [])];
-      if (row.trait && !traits.includes(row.trait)) traits.push(row.trait);
-      field(grid,row,'trait','特徴候補',fixedOptions(traits));
+    partBox(group,part,part.split('|')[0],() => shown(...splitPicks(row.trait),row.text,row.pin && '優先'),grid => {
+      picks(grid,row,'trait','特徴候補',[...(faceTraits[part] || []),...faceTraitCommon],[...faceTraitExclusive.common,...(faceTraitExclusive[part] || [])]);
       field(grid,row,'text','具体的な特徴',null,{placeholder:'例：左眉尻に小さな切れ目'});
       field(grid,row,'pin','人物の特徴として優先する',null,{check:true});
     });
@@ -189,8 +245,14 @@ function renderFaces() {
     select(grid,'lensEdge','カラコンのフチ');
     input(grid,'lensNote','カラコンの左右の色・発色');
   });
-  partBox(group,'lashes','まつげ',() => shown(state.lashes),grid => select(grid,'lashes','まつげ'));
-  partBox(group,'eyeBags','涙袋',() => shown(state.eyeBags),grid => select(grid,'eyeBags','涙袋'));
+  partBox(group,'lashes','まつげ',() => shown(...splitPicks(state.lashes)),grid => picks(grid,state,'lashes','まつげ',choices.lashes,faceTraitExclusive.lashes));
+  partBox(group,'eyeBags','涙袋',() => shown(state.eyeBags,hasEyeBags(state) && state.eyeBagSize,hasEyeBags(state) && state.eyeBagShade),grid => {
+    select(grid,'eyeBags','涙袋','eyeBags',{refresh:true});
+    if (!hasEyeBags(state)) return;
+    select(grid,'eyeBagSize','ふくらみの大きさ');
+    hint(field(grid,state,'eyeBagShade','影・色',[['','おまかせ（影なし）'],...fixedOptions(choices.eyeBagShade)],{required:true}),
+      'クマに見えるときは「影なし」のまま、大きさを「ほんのり」か「控えめ」に。「うっすら影をつける」はクマに見えやすい。');
+  });
   for (const part of choices.face.slice(eyeIndex)) standard(part);
   partBox(group,'makeup','化粧',() => shown(state.makeup),grid => {
     hint(select(grid,'makeup','化粧'),'英語で出力するときは、ヤマンバ・宝塚風などの名前に加えてメイクの特徴も具体的に書き添える。');
@@ -201,9 +263,10 @@ function renderRows() {
     field(grid,row,'slot','アイテムの種類',fixedOptions(choices.garment),{refresh:true});
     if (itemVariants[row.slot]) field(grid,row,'variant','種類',fixedOptions(itemVariants[row.slot]));
     field(grid,row,'name','アイテム名',null,{placeholder:'例：ローファー / loafers'});
-    for (const [key,label] of [['color','色'],['material','素材'],['pattern','柄'],['fit','サイズ感'],['wear','着用感']]) {
+    for (const [key,label] of [['color','色'],['material','素材'],['pattern','柄'],['fit','サイズ感']]) {
       field(grid,row,key,label,fixedOptions(choices[key]));
     }
+    groupOptions(field(grid,row,'wear','状態（新品・ビンテージなど）',fixedOptions(choices.wear)),choiceGroups.wear);
   });
 }
 function purposeKey(s) {
@@ -220,7 +283,6 @@ const turnSizeOf = s => {
   const {sizes} = turnModels[turnModelOf(s)];
   return sizes.includes(s.turnSize) ? s.turnSize : sizes.at(-1);
 };
-const turnLength = s => turnModels[turnModelOf(s)].startFrame ? '9秒（5秒＋延長4秒）' : '10秒';
 // 身長（cm）：空欄なら出力しない
 const heightRange = [30,300];
 const heightOf = s => {
@@ -273,12 +335,17 @@ function usageConflicts(s) {
 }
 function activeRules(s) {
   const context = purposeKey(s);
-  return {...avoid[s.mode], ...avoid.common, ...avoid.purpose[context]};
+  const rules = {...avoid[s.mode], ...avoid.common, ...avoid.purpose[context]};
+  // カオスな体形では「自然な手足」を求めず、本数だけを守らせる
+  if (chaosOn(s)) rules.anatomy = [rules.anatomy[0],'exactly two arms and two legs, the correct number of fingers'];
+  return rules;
 }
+const chaosOn = s => s.mode === 'art' && choices.chaosBody.includes(s.chaosBody);
 const isLineless = s => s.mode === 'art' && s.lineWidth === choices.lineWidth.at(-1);
 function conflicts(s,key) {
   const custom = s.negativeText[s.mode] || '';
   if (key === 'outline') return isLineless(s);
+  if (key === 'proportions') return chaosOn(s);
   if (key === 'eyesMismatch') return s.lenses === choices.lenses.at(-1) || s.irisColor === choices.irisColor.at(-1);
   if (key === 'blurFace') return s.blur === choices.blur.at(-1) || focusAwayFromFace(s);
   if (key === 'symmetry') return s.faces.some(row => /完全に左右対称|perfect symmetry/i.test(row.text || ''));
@@ -322,6 +389,18 @@ function deformConflicts(s) {
   if (clash.body.includes(body)) result.push(`デフォルメ度「${level}」と頭身「${s.artBody.split('|')[0]}」が競合しています`);
   if (clash.style.includes(style)) result.push(`デフォルメ度「${level}」とスタイル「${style}」が競合しています`);
   return result;
+}
+function chaosConflicts(s) {
+  if (!chaosOn(s)) return [];
+  const name = `カオスな体形「${s.chaosBody.split('|')[0]}」`;
+  const style = s.artStyle?.split('|')[0];
+  return [
+    s.build && `${name}と体形「${s.build.split('|')[0]}」`,
+    s.artBody && `${name}と頭身「${s.artBody.split('|')[0]}」`,
+    s.deform === 'faithful' && `${name}とデフォルメ度「忠実」`,
+    ['半写実','アカデミック','水彩リアル','色鉛筆（スーパーリアル）'].includes(style) && `${name}とスタイル「${style}」`,
+    purposeKey(s) === 'medical' && `${name}と用途「医療・科学イラスト」`,
+  ].filter(Boolean).map(text => `${text}が競合しています`);
 }
 function renderNegatives() {
   const group = $('negative');
@@ -379,6 +458,7 @@ function renderWardrobe() {
     }
     field(wardrobe,state,'schoolBag','通学かばん（紺のバッグかリュック・チャーム付き）',null,{check:true});
   }
+  select(wardrobe,'wardrobeWear','衣装の状態（新品・ビンテージなど）','wear');
   field(wardrobe,state,'wardrobeNote','衣装セット・補足',null,{wide:true,placeholder:'例：紺のジャケットと白シャツ'});
 }
 function render() {
@@ -405,16 +485,16 @@ function render() {
   purposeControl.value = state.purpose;
   if (purposeKey(state) === 'sheet') hint(purposeControl,'下の年齢・身長・国籍が、シートの中に文字で記載される。空欄の項目は載らない。');
   if (purposeKey(state) === 'sheet') {
-    hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield・Midjourney用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
+    hint(field(profile,state,'turnaround','360°ターンアラウンド（Higgsfield用の動画）',[['','使用しない'],['on','使用する']],{required:true,refresh:true,wide:true}),
       '「使用する」にすると、人物が白い回転台の上で1周する動画用のプロンプトを、設定シートのプロンプトとは別に出力する。');
     if (turnOn(state)) {
       state.turnModel = turnModelOf(state);
       state.turnSize = turnSizeOf(state);
-      const {label,sizes,startFrame} = turnModels[state.turnModel];
+      const {label,sizes} = turnModels[state.turnModel];
       field(profile,state,'turnModel','動画モデル',Object.entries(turnModels).map(([id,model]) => [id,model.label]),{required:true,refresh:true});
       const sizeControl = field(profile,state,'turnSize','動画の解像度',turnSizes.map(size => [size,size.toUpperCase()]),{required:true});
       for (const option of sizeControl.options) option.disabled = !sizes.includes(option.value);
-      hint(sizeControl,`${turnLength(state)}・3:4・音なしは固定。${startFrame ? '720P（HD）はStandard以上のプランのFastモードのみ。' : ''}${sizes.length < turnSizes.length ? `${label}は${sizes.join('・').toUpperCase()}のみ対応。` : ''}`);
+      hint(sizeControl,`10秒・3:4・音なしは固定。${sizes.length < turnSizes.length ? `${label}は${sizes.join('・').toUpperCase()}のみ対応。` : ''}`);
     }
   }
   const toneControl = field(profile,state,'colorTone','カラー表現',[['',`用途に合わせる${usagePreset(state)?.tone ? `（${usagePreset(state).color}）` : '（指定しない）'}`],...fixedOptions(choices.colorTone)],{required:true});
@@ -425,6 +505,13 @@ function render() {
   hint(field(profile,state,'height','身長（cm）',null,{max:heightRange[1],placeholder:'例：165'}),'空欄なら出力しない。画像AIは数値どおりに描き分けるとは限らないため、目安として伝わる。');
   select(profile,'build','体形');
   select(profile,photo?'photoBody':'artBody',photo?'体の比率・体格の補足':'頭身');
+  if (!photo) {
+    hint(select(profile,'chaosBody','カオスな体形（イラストのみ）','chaosBody',{refresh:true}),'わざと崩した比率を、個性としておしゃれに見せる。上の「体形」「頭身」は指定なしにすると効きやすい。');
+    if (state.chaosBody) {
+      select(profile,'chaosLevel','カオスの強さ');
+      field(profile,state,'chaosTouch','おしゃれに見せるタッチ',[['','おまかせ'],...fixedOptions(choices.chaosTouch)],{required:true});
+    }
+  }
   const occupationControl = input(profile,'occupation','職業・立場');
   field(profile,state,'nationality','国籍（Ctrl / ⌘ で複数選択）',countryList,{multiple:true,required:true,wide:true});
   field(profile,state,'includeNationality',purposeKey(state) === 'sheet' ? '国籍を人物の説明にも含める（シートへの記載とは別）' : '国籍をプロンプトに含める',null,{check:true});
@@ -447,14 +534,19 @@ function render() {
   renderWardrobe();
 
   const finish = $('finish');
-  select(finish,photo?'photoStyle':'artStyle','スタイル',photo?'photoStyle':'artStyle',{required:true});
+  const sheet = purposeKey(state) === 'sheet';
+  const sheetNote = (parent,text) => { if (sheet) parent.append(node('p',`グレーの項目は「キャラクター設定シート」と矛盾するため使わない。${text}用途を変えると、元の設定に戻る。`,'hint wide')); };
+  sheetNote(finish,'選択肢の一部だけがグレーの欄もある。');
+  const styleKey = photo ? 'photoStyle' : 'artStyle';
+  if (!sheet) state[styleKey] ||= choices[styleKey][0];
+  field(finish,state,styleKey,'スタイル',[...(sheet ? [['',`シート標準（${sheetStyle[styleKey].split('|')[0]}）`]] : []),...fixedOptions(choices[styleKey])],{required:true});
   select(finish,'lineWidth','線の太さ（イラストのみ）','lineWidth',{disabled:photo});
   select(finish,'linePressure','筆圧（イラストのみ）','linePressure',{disabled:photo});
-  select(finish,'framing',purposeKey(state) === 'sheet' ? '追加カットのトリミング' : '人物のトリミング');
-  select(finish,'placement',purposeKey(state) === 'sheet' ? '追加カット内の人物位置' : '画面内の人物位置');
+  select(finish,'framing','人物のトリミング');
+  select(finish,'placement','画面内の人物位置');
   select(finish,'subjectScale','画面内の人物の大きさ');
   select(finish,'negativeSpace','余白の位置');
-  select(finish,'cameraDirection',purposeKey(state) === 'sheet' ? '追加カットの向き（どこから見るか）' : photo ? 'カメラの向き（どこから撮るか）' : '視点の向き（どこから見るか）');
+  select(finish,'cameraDirection',photo ? 'カメラの向き（どこから撮るか）' : '視点の向き（どこから見るか）');
   select(finish,'cameraTilt','画面の傾き');
   field(finish,state,'cameraAngle',photo ? 'カメラの高さ・アングル' : '視点の高さ・アングル',cameraOptions('cameraAngle'));
   field(finish,state,'cameraLens',photo ? 'レンズ（35mm判換算）' : 'レンズ風の遠近感',cameraOptions('cameraLens'));
@@ -462,7 +554,7 @@ function render() {
   select(finish,'focus',photo ? 'ピント（焦点）' : 'ピント（焦点の表現）','focus',{negatives:true});
   select(finish,'mood','光の当たり方');
   select(finish,'finishEffect','仕上げ効果','finishEffect',{refresh:true});
-  if (state.finishEffect) select(finish,'finishStrength','仕上げ効果の強さ');
+  if (sheetSafe(state).finishEffect) select(finish,'finishStrength','仕上げ効果の強さ');
   if (choices.finishEffect.some((effect,index) => effect === state.finishEffect && [2,5,6,7,8,9,10].includes(index))) {
     const duotone = state.finishEffect === choices.finishEffect[2];
     input(finish,'inkOne',duotone ? 'シャドウの色' : '主インク色','例：濃紺 / navy');
@@ -471,26 +563,28 @@ function render() {
   field(finish,state,'shotNote','構図などの補足',null,{wide:true});
 
   const scene = $('scene');
-  if (purposeKey(state) === 'sheet') {
+  if (sheet) {
     state.sheetScene = sheetSceneOf(state);
-    hint(select(scene,'sheetScene','背景','sheetScene',{required:true}),'「キャラクター設定シート」の背景はこの3つから選ぶ。');
-  } else {
-    select(scene,'scene','場所');
-    select(scene,'timeOfDay','時間帯');
-    select(scene,'weather','天気・空模様');
-    select(scene,'sceneSeason','季節の景色');
-    select(scene,'sceneDensity','背景の描き込み');
-    field(scene,state,'setting','背景・場所の補足',null,{wide:true,placeholder:'例：駅前の古い喫茶店、窓の外は雨'});
+    hint(select(scene,'sheetScene','背景（設定シート用）','sheetScene',{required:true}),'「キャラクター設定シート」の背景はこの3つから選ぶ。');
+    sheetNote(scene,'');
   }
+  select(scene,'scene','場所');
+  select(scene,'timeOfDay','時間帯');
+  select(scene,'weather','天気・空模様');
+  select(scene,'sceneSeason','季節の景色');
+  select(scene,'sceneDensity','背景の描き込み');
+  field(scene,state,'setting','背景・場所の補足',null,{wide:true,placeholder:'例：駅前の古い喫茶店、窓の外は雨'});
 
   const expression = $('expression');
+  sheetNote(expression,'');
   select(expression,'gaze','目線');
   select(expression,'expression','表情');
   select(expression,'expressionIntensity','表情の強さ');
   select(expression,'gesture','しぐさ');
   select(expression,'grime','清潔感・汚れ');
   field(expression,state,'expressionNote','目線・表情・しぐさの補足',null,{wide:true,placeholder:'例：喜怒哀楽の4表情を並べる'});
-  select($('size'),'ratio','縦横比');
+  const ratioControl = select($('size'),'ratio','縦横比');
+  if (sheet) hint(ratioControl,'設定シートは全身を横に並べるため、縦長は使わない。指定なしなら3:2。');
   select($('size'),'resolution','希望解像度');
 
   field($('format'),state,'platform','出力先',[['gpt','GPT'],['mid','Midjourney'],['hf','Higgsfield'],['muse','Muse（Meta AI）']],{required:true,refresh:true});
@@ -527,63 +621,27 @@ function render() {
   renderNegatives();
 }
 
-// 動画用プロンプト（英語）。設定シートと同じ人物・衣装・背景を使い、ポーズ・表情・カメラは回転台用に固定する
-function buildTurnaround(s) {
-  const {look} = build({...s,platform:'hf'});
-  const labeled = (label,content) => content && `${label}: ${content}`;
+// 動画用プロンプト（英語）。人物・衣装・画風・背景は添付する設定シートの画像で伝わるため、文章では繰り返さず、
+// 回転台の動き・カメラ・守ってほしいことだけを書く
+function buildTurnaround() {
   return [
     '360-degree character turntable video, one single continuous shot',
-    'Use the attached character reference sheet only as the reference for the character design: show one single person, never the sheet layout, multiple views or panels',
-    look.medium,look.stylization,look.tone,look.linework,
-    labeled('Character',look.identity),
-    labeled('Face, skin and hair',look.details),
-    labeled('Wardrobe',look.clothes),
+    'Use the attached character reference sheet as the only source for the character: match its face, hairstyle, outfit, accessories, colors, body proportions, art style and background exactly. Show one single person, never the sheet layout, multiple views, panels, text or profile box',
     'The character stands upright in a neutral pose at the center of a round white rotating platform, arms relaxed slightly away from the body, feet shoulder-width apart, neutral relaxed expression, mouth closed, eyes looking straight ahead relative to the body',
     'The platform turns slowly at a constant speed through exactly one full 360-degree rotation in 10 seconds: front, side, back, other side, and back to the same front view as the first frame. The character is carried by the platform and holds perfectly still, without stepping, turning the head or gesturing',
     'Locked-off camera at chest height, straight-on, no pan, zoom or cuts. The entire body from head to feet and the whole platform stay in frame, centered, with a small margin, in vertical 3:4 framing',
-    labeled('Setting',look.background),
-    labeled('Lighting',look.light || 'soft, even studio lighting that stays fixed while the character rotates'),
-    look.effect,
-    'Keep the face, hairstyle, outfit, accessories, colors and body proportions identical at every angle',
-    labeled('Constraints',look.constraints),
+    'The lighting stays fixed while the character rotates, and the character looks identical at every angle',
     'Completely silent video: no music, no speech, no sound effects',
-  ].filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
+  ].map(line => line + '.').join(' ');
 }
 
-// Midjourney用：動画は開始フレームの画像から作るため、回転台に立つ正面の静止画用と、動き用の2つに分ける
-function buildTurnaroundMid(s) {
-  const {look} = build({...s,platform:'hf'});
-  const labeled = (label,content) => content && `${label}: ${content}`;
-  const sentences = lines => lines.filter(Boolean).map(line => /[.!?]$/.test(line) ? line : line + '.').join(' ');
-  const start = sentences([
-    look.medium,
-    'Full-body front view of one single person standing upright in a neutral pose at the center of a round white turntable platform, arms relaxed slightly away from the body, feet shoulder-width apart, neutral relaxed expression, mouth closed, looking straight ahead',
-    look.stylization,look.tone,look.linework,
-    labeled('Character',look.identity),
-    labeled('Face, skin and hair',look.details),
-    labeled('Wardrobe',look.clothes),
-    'Camera at chest height, straight-on, the entire body from head to feet and the whole platform in frame, centered, with a small margin',
-    labeled('Setting',look.background),
-    labeled('Lighting',look.light || 'soft, even studio lighting'),
-    look.effect,
-    look.custom && `Avoid the following appearance: ${look.custom}`,
-  ]);
-  const version = choices.midVersion.includes(s.midVersion) ? ` ${s.midVersion.split('|')[1]}` : '';
-  const motion = sentences([
-    'The round white turntable rotates slowly and continuously in one direction at a constant speed, turning the person through a full 360 degrees: front, side, back, other side, front again',
-    'The person is carried by the turntable and holds perfectly still in the same neutral pose, without stepping, turning the head or gesturing',
-    'Static locked-off camera, no pan, zoom or cuts, the whole body and platform always in frame',
-    'Face, hairstyle, outfit and background stay the same',
-  ]);
-  return {start:`${start} --ar 3:4${version} --no ${look.exclude.join(', ')}`,motion:`${motion} --motion low --raw`};
-}
-
-function build(s) {
+function build(settings) {
+  const s = sheetSafe(settings);
   const en = s.platform === 'mid' || s.platform === 'hf' || s.language === 'en';
   const value = raw => {
     if (!raw) return '';
     const option = String(raw).split('|');
-    return en ? option[1] || option[0] : option[0];
+    return en ? option[1] || option[0] : option[2] || option[0];
   };
   const pair = (ja,english) => en ? english : ja;
   const join = values => values.map(item => String(item || '').trim()).filter(Boolean).join(en ? ', ' : '、');
@@ -615,19 +673,23 @@ function build(s) {
   const profileText = purpose === 'sheet' ? sheetProfile(s,en) : [];
   const identity = [
     age === null ? value(ageBandOf(s)) : ageText(age,en),value(s.gender),height && heightText(height,en),!limited && value(s.build),!limited && value(shape),
+    ...(chaosOn(s) && !limited ? [
+      describe(pair('体形デザイン','character body design'),join([value(s.chaosBody),value(s.chaosLevel)])),
+      describe(pair('見せ方','styling'),value(s.chaosTouch) || pair('あえて崩した比率を、迷いのない線と整った配色でおしゃれに見せる','deliberate, confident stylization with chic line work and a refined color palette')),
+    ] : []),
     s.includeNationality ? describe(pair('国籍','nationality'),join(nationalityNames(s,en))) : '',
     s.occupation,s.profileNote,
   ];
   const faces = [...s.faces].sort((a,b) => Number(!!b.pin) - Number(!!a.pin))
     .filter(row => row.trait || row.text)
-    .map(row => describe(join([row.pin ? pair('優先する特徴','key feature to preserve') : '',value(row.part)]) || pair('顔の特徴','facial feature'),join([value(row.trait),row.text])));
+    .map(row => describe(join([row.pin ? pair('優先する特徴','key feature to preserve') : '',value(row.part)]) || pair('顔の特徴','facial feature'),join([...splitPicks(row.trait).map(value),row.text])));
   const details = [
     ...faces,
     s.skin && describe(pair('肌','skin'),join([value(s.skin),value(s.damage),s.skinArea,s.mode === 'art' && s.artSkin])),
     describe(pair('瞳','eyes'),join([value(s.irisSize),value(s.irisColor),value(s.irisShine)])),
     describe(pair('カラコン','contact lenses'),join([value(s.lenses),value(s.lensEdge),s.lensNote])),
-    describe(pair('まつげ','eyelashes'),value(s.lashes)),
-    describe(pair('涙袋','under-eye bags'),value(s.eyeBags)),
+    describe(pair('まつげ','eyelashes'),join(splitPicks(s.lashes).map(value))),
+    describe(pair('涙袋','aegyo-sal'),join([value(s.eyeBags),...(hasEyeBags(s) ? [value(s.eyeBagSize),value(s.eyeBagShade || choices.eyeBagShade[0])] : [])])),
     describe(pair('化粧','makeup'),value(s.makeup)),
     describe(pair('髪','hair'),join([value(s.hairstyle),value(s.hairState),value(s.bangs),value(s.dye),value(s.hairColor),s.hairNote])),
   ];
@@ -644,10 +706,11 @@ function build(s) {
     s.wardrobe === choices.wardrobe[0] && s.schoolBag ? value(schoolBag) : '',
     s.wardrobe === swimwear && describe(pair('水着の色','swimwear color'),value(s.swimColor)),
     s.wardrobe === swimwear && describe(pair('水着の柄','swimwear pattern'),value(s.swimPattern)),
+    !limited && describe(pair('衣装の状態','garment condition'),value(s.wardrobeWear)),
     limited ? pair('体の線を強調しない、ゆとりのある健全な着こなし','modest, loose-fitting, age-appropriate, no emphasis on the body') : s.wardrobeNote,
     ...s.items.map(row => {
       const variant = itemVariants[row.slot]?.includes(row.variant) ? value(row.variant) : '';
-      const item = join([variant,!limited && row.name,value(row.color),value(row.material),value(row.pattern),!limited && value(row.fit),value(row.wear)]);
+      const item = join([variant,!limited && row.name,value(row.color),value(row.material),value(row.pattern),!limited && value(row.fit),!limited && value(row.wear)]);
       return row.slot ? describe(value(row.slot),item) || value(row.slot) : item;
     }),
   ];
@@ -681,11 +744,9 @@ function build(s) {
       ])),
   ];
   const finish = [
-    s.framing && (purpose === 'sheet' ? describe(pair('追加カット','additional view'),value(s.framing)) : value(s.framing)),
-    describe(purpose === 'sheet' ? pair('追加カットの視点・レンズ','additional view perspective') :
-      s.mode === 'photo' ? pair('カメラ','Camera') : pair('描画の視点・遠近感','Illustrated viewpoint and perspective'),camera),
-    describe(purpose === 'sheet' ? pair('追加カット内の配置','additional view composition') :
-      pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
+    value(s.framing),
+    describe(s.mode === 'photo' ? pair('カメラ','Camera') : pair('描画の視点・遠近感','Illustrated viewpoint and perspective'),camera),
+    describe(pair('画面内の構図','composition within frame'),join([value(s.placement),value(s.subjectScale),value(s.negativeSpace)])),
     value(s.mood),
     value(s.blur),describe(pair('ピント','focus'),value(s.focus)),s.shotNote,
     ...effect,
@@ -705,13 +766,13 @@ function build(s) {
   if (s.age && age === null && !ageBandOf(s)) warnings.push(`年齢には0～${ageMax}の整数を入力してください`);
   if (s.height && !height) warnings.push(`身長には${heightRange[0]}～${heightRange[1]}の整数を入力してください`);
   if (limited) warnings.push('成人と確認できない人物の水着のため、体を覆う種類に限定し、体形・体の比率と衣装の自由入力は出力していません');
-  warnings.push(...deformConflicts(s));
+  warnings.push(...deformConflicts(s),...chaosConflicts(s));
   warnings.push(...focusConflicts(s));
   warnings.push(...usageConflicts(s));
   if (isLineless(s) && s.linePressure) warnings.push('「輪郭線なし」と筆圧の指定が競合しています');
   if (isLineless(s) && ['漫画','セル画風','少女漫画（昭和時代）','少女漫画（BL風）','浮世絵風','POPアート'].includes(s.artStyle?.split('|')[0])) warnings.push(`「輪郭線なし」とスタイル「${s.artStyle.split('|')[0]}」が競合しています`);
   if (s.irisColor && s.lenses && s.lenses !== choices.lenses[0]) warnings.push('瞳の色（裸眼）とカラコンの色が両方指定されています');
-  if (s.makeup === choices.makeup[0] && [choices.lashes[2],choices.lashes[3]].includes(s.lashes)) warnings.push(`化粧「すっぴん」とまつげ「${s.lashes.split('|')[0]}」が競合しています`);
+  if (s.makeup === choices.makeup[0] && splitPicks(s.lashes).some(item => [choices.lashes[2],choices.lashes[3]].includes(item))) warnings.push(`化粧「すっぴん」とまつげ「${shown(...splitPicks(s.lashes))}」が競合しています`);
   const side = [undefined,'左','右','上','下','左','右'][choices.placement.indexOf(s.placement)];
   if (side && s.negativeSpace?.startsWith(side+'側')) warnings.push(`人物と余白が同じ${side}側に指定されています`);
   const custom = s.negativeText[s.mode].trim();
@@ -734,6 +795,7 @@ function build(s) {
     const positive = rules.filter(([,rule]) => !rule[2]).map(([,rule]) => rule[1]);
     const exclude = rules.filter(([,rule]) => rule[2]).map(([,rule]) => rule[1]);
     if (detailedArt) exclude.push('photograph');
+    if (hasEyeBags(s)) exclude.push('dark circles');
     const params = [];
     const useParams = s.midEnabled !== false;
     const useNo = useParams && s.midNo !== false;
@@ -765,20 +827,8 @@ function build(s) {
     return {prompt:lines.map(line => /[.!?。]$/.test(line) ? line : line + (en ? '.' : '。')).join(en ? ' ' : ''),warnings};
   }
   if (s.platform === 'hf') {
-    // 360°ターンアラウンド動画が使う、ポーズ・構図を含まない見た目の情報
-    const look = {
-      medium:base?.startsWith('ブロマイド|') ? (s.mode === 'photo' ? 'Polished portrait photography style' : 'Polished character portrait illustration style') : medium,
-      stylization:deform && describe('Stylization',deform[1]),
-      tone:describe('Color treatment',value(tone)),
-      linework:s.mode === 'art' && describe('Linework',join([value(s.lineWidth),value(s.linePressure)])),
-      identity:join(identity),details:join(details),clothes:join([...clothes,value(s.grime)]),
-      background:s.sheetScene === choices.sheetScene.at(-1) ? 'plain seamless light gray backdrop, nothing else in the scene' : join(background),
-      light:value(s.mood),effect:join(effect),
-      custom,exclude:['text',...rules.filter(([key,rule]) => key !== 'text' && Object.hasOwn(avoid.common,key) && rule[2]).map(([,rule]) => rule[1])],
-      constraints:join([...rules.filter(([key]) => key !== 'text' && Object.hasOwn(avoid.common,key)).map(([,rule]) => rule[2] ? `no ${rule[1]}` : rule[1]),'no text or profile box',custom && `avoid ${custom}`]),
-    };
     warnings.push('Higgsfieldでは縦横比を生成画面でも同じ値に設定してください');
-    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings,look};
+    return {prompt:lines.map(line => /[.!?]$/.test(line) ? line : line + '.').join(' '),warnings};
   }
   return {prompt:lines.join('\n'),warnings};
 }
@@ -834,23 +884,12 @@ function showTurnaround() {
   $('result-title').textContent = on ? '画像用プロンプト（キャラクター設定シート）' : 'プロンプト';
   $('result-use').hidden = !on;
   if (!on) return;
-  const {label,mute,startFrame} = turnModels[turnModelOf(state)];
-  $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ ${turnLength(state)} ／ 3:4 ／ 音なし`;
-  $('turn-use').textContent = startFrame ? 'Midjourney用。①で静止画を作り、その画像を②で動かす。' : 'Higgsfieldの「動画」生成に貼り付けるプロンプト。';
-  $('turn-start-box').hidden = !startFrame;
-  $('turn-label').textContent = startFrame ? '② 動き用（動画）' : '出力プレビュー';
-  $('turn-copy').textContent = startFrame ? '② 動き用をコピー' : '動画用プロンプトをコピー';
-  if (startFrame) {
-    const {start,motion} = buildTurnaroundMid(state);
-    $('turn-start').value = start;
-    $('turn-result').value = motion;
-    $('turn-note').textContent = '①で作った画像を、Midjourneyの入力欄に「開始フレーム（Start Frame）」として入れ、②を貼り付けてください。設定シートの画像を開始フレームにすると、シートの絵がそのまま動くため使えません。1本は5秒なので、できた動画を②と同じ文で1回延長（Extend）すると約9秒になります。10秒ちょうどにはできません。Discordでは、②の先頭に画像のURL、末尾に --video を付けます。';
-    return;
-  }
-  $('turn-note').textContent = `Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
+  const {label,mute} = turnModels[turnModelOf(state)];
+  $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ 10秒 ／ 3:4 ／ 音なし`;
+  $('turn-note').textContent = `人物・衣装・画風・背景は設定シートの画像から読み取らせるため、このプロンプトには書いていません。Higgsfieldの動画生成で上の値を設定し、できあがった設定シートの画像を「参照画像」として必ず添付してください（開始フレームに使うと、シートの絵がそのまま動き出します）。${mute
     ? '音声の生成はオフにしてください。'
     : `${label}には音声をオフにする設定が見つかっていません。プロンプトで無音を指示しますが、音が付いた場合は動画の音声を消してください。`}`;
-  $('turn-result').value = buildTurnaround(state);
+  $('turn-result').value = buildTurnaround();
 }
 function loadSettings(value) {
   state = normalize(value);
@@ -897,7 +936,6 @@ async function copyField(id,label,statusId) {
 }
 $('copy').onclick = () => copyField('result',turnOn(state) ? '画像用プロンプト' : 'プロンプト','copy-status');
 $('turn-copy').onclick = () => copyField('turn-result','動画用プロンプト','turn-status');
-$('turn-start-copy').onclick = () => copyField('turn-start','開始フレーム用プロンプト','turn-start-status');
 
 // ---------- 設定ガチャ ----------
 // 人物・衣装・背景などをランダムに決めてプロンプトを出す。出力まわりの設定（描画タイプ・デフォルメ度・用途・カラー表現・
@@ -922,15 +960,16 @@ function drawGacha() {
     : gachaLevel === 'normal' ? [...gachaLevels.light,...gachaLevels.normal]
     : [...gachaLevels.light,...gachaLevels.normal,...gachaLevels.rich];
   const sheet = purposeKey(next) === 'sheet';
+  const usable = key => choices[key].filter(item => !(sheet && sheetBlocks(key,item)));
   const result = [];
   const set = (key,value) => {
     next[key] = value;
     result.push(String(value).split('|')[0]);
   };
   for (const key of keys) {
-    // 設定シートの背景は専用の選択肢から選び、時間帯・天気・季節の景色は使わない
+    // 設定シートの背景は専用の選択肢から選び、シートと矛盾する項目は使わない
     if (sheet && key === 'scene') set('sheetScene',pick(choices.sheetScene));
-    else if (sheet && ['timeOfDay','weather','sceneSeason'].includes(key)) continue;
+    else if (sheet && sheetLocked.has(key)) continue;
     else if (key === 'wardrobe') {
       const young = !isAdult(next);
       const pool = choices.wardrobe.filter((item,index) => item !== '自由入力|custom attire' && !(young && item === swimwear) && (young || ![0,9].includes(index)));
@@ -958,13 +997,13 @@ function drawGacha() {
     } else if (key === 'body') set(photo ? 'photoBody' : 'artBody',pick(choices[photo ? 'photoBody' : 'artBody']));
     // 「半写実」は避けたい表現が自動で1行増えるため、ガチャでは選ばず、今「半写実」ならそのまま残す
     else if (key === 'style' && keepSemiReal) continue;
-    else if (key === 'style') set(photo ? 'photoStyle' : 'artStyle',pick(choices[photo ? 'photoStyle' : 'artStyle'].filter(item => item !== '半写実|semi-realistic illustration')));
+    else if (key === 'style') set(photo ? 'photoStyle' : 'artStyle',pick(usable(photo ? 'photoStyle' : 'artStyle').filter(item => item !== '半写実|semi-realistic illustration')));
     else if (key === 'hairColor') set(key,pick(choices.color));
     else if (key === 'cameraAngle') {
       const index = Math.floor(Math.random() * choices.cameraAngle.length);
       next.cameraAngle = String(index + 1);
       result.push(choices.cameraAngle[index][0]);
-    } else set(key,pick(choices[key]));
+    } else set(key,pick(usable(key)));
   }
   // 仕上げ効果のうちインク色が必要なものは外す（色が空のまま出ないように）
   if (next.finishEffect && [2,5,6,7,8,9,10].includes(choices.finishEffect.indexOf(next.finishEffect))) {
@@ -1299,6 +1338,7 @@ $('polish').onclick = async () => {
     `Rewrite the draft below into one polished, natural prompt written in ${lang}.`,
     'Keep every specified detail: the person, face, skin, hair, clothes, items, framing, camera, lighting, finish and constraints. Do not invent new attributes for the person. Remove repetition and the "label:" style, and order it from subject to composition to finish.',
     swimLimited(state) ? 'The person may be a minor: keep the swimwear modest and fully covering, and never add body-shape, revealing or suggestive details, even if the extra request asks for them.' : '',
+    chaosOn(state) ? 'The unusual body proportions are intentional: keep them as exaggerated as described and never normalize them.' : '',
     purposeKey(state) === 'sheet' ? 'Keep the quoted profile-box text exactly as written, inside quotation marks, including its labels.' : '',
     p === 'mid' ? 'Keep the final Midjourney parameter line (--ar, --no, --stylize and so on) exactly as given, as the last line.' : '',
     p === 'hf' ? 'Write it as one flowing paragraph and end with the aspect ratio, for example "Aspect ratio: 9:16."' : '',

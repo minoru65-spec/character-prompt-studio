@@ -45,7 +45,9 @@ const choices = {
   irisColor: ['黒|black irises','ダークブラウン|dark brown irises','明るいブラウン|light brown irises','ヘーゼル|hazel irises','アンバー|amber irises','グレー|gray irises','ブルー|blue irises','グリーン|green irises','左右で異なる色（オッドアイ）|heterochromia, a different iris color in each eye'],
   irisShine: ['ハイライト強め（キラキラ）|bright sparkling catchlights in the eyes','自然なハイライト|soft natural catchlights','ハイライトなし（光のない目）|dull eyes without catchlights'],
   lashes: ['自然|natural eyelashes','長い|long natural eyelashes','目立つ（濃い・マスカラ）|bold, dark mascara-coated eyelashes','つけまつげ|dramatic false eyelashes','下まつげを強調|defined lower lashes','少ない・薄い|sparse, light eyelashes'],
-  eyeBags: ['あり|visible plump under-eye bags (aegyo-sal) below the lower lash line','なし|flat under-eye area without aegyo-sal'],
+  eyeBags: ['あり|small, soft, smooth roll of fullness directly beneath the lower lash line','なし|smooth, flat under-eye area without aegyo-sal'],
+  eyeBagSize: ['ほんのり|barely noticeable and very thin','控えめ|subtle and slim','ふつう|moderate fullness','ぷっくり|clearly plump and rounded','大きめ|large and prominent'],
+  eyeBagShade: ['肌になじませる（影なし）|even, bright skin tone matching the cheeks','明るいツヤ|slightly brighter than the cheeks with a soft satin highlight','ほんのりピンク|soft pink tint with an even, bright skin tone','うっすら影をつける|a faint, thin soft shadow only along its lower edge'],
   makeup: ['すっぴん|bare face with no makeup','自然（ナチュラル）|natural no-makeup makeup look','薄い|light, minimal makeup','濃い|heavy, full-coverage makeup with bold eyes and lips','ギャル|Japanese gyaru makeup: bold black eyeliner, big false lashes, light contour','ヤマンバ|Japanese yamanba gyaru makeup: deep tan skin, white concealer around the eyes and on the lips, white eyeshadow, bold colorful accents','宝塚風（舞台メイク）|Takarazuka-style stage makeup: dramatic winged eyeliner, heavy false lashes, strong contour, sharply defined brows','地雷系|jirai-kei makeup: pale skin, pink-red eyeshadow under the eyes, droopy eyeliner','韓国風（オルチャン）|Korean ulzzang makeup: dewy skin, straight brows, gradient lips','昭和アイドル風|1980s Japanese idol makeup: soft pink blush, glossy lips','ゴス|gothic makeup: smoky black eyes, dark lipstick','歌舞伎風（隈取）|kabuki kumadori face paint with bold red lines on a white base'],
   dye: ['自然な髪色|natural undyed hair','おしゃれ染め|dyed hair','ブリーチ|bleached hair','根元が伸びたブリーチ|bleached hair with grown-out roots','色落ち|faded hair dye','インナーカラー|contrasting inner hair color'],
   damage: ['控えめ|subtle','中程度|moderate','目立つ|pronounced'],
@@ -54,8 +56,7 @@ const choices = {
   garment: ['トップス|top','羽織り|outerwear','ボトムス|bottoms','靴|shoes','バッグ|bag','小物|accessory','帽子|hat','眼鏡|eyeglasses','ピアス|earrings','和装小物|traditional Japanese accessory'],
   material: ['綿|cotton','麻|linen','ウール|wool','ウール混|wool blend','デニム|denim','レザー|leather','シルク|silk','ナイロン|nylon','ポリエステル|polyester'],
   fit: ['ジャストサイズ|regular fit','ゆったり|relaxed fit','細身|slim fit','オーバーサイズ|oversized'],
-  wear: ['新品に近い|like new','洗い込んだ|well washed','折りじわ|natural creases','色あせ|fading','ほつれ|fraying'],
-  color: ['黒|black','白|white','紺|navy','グレー|gray','茶|brown','赤|red','青|blue','緑|green','ベージュ|beige','ピンク|pink','金|blonde','銀|silver'],
+  color: ['黒|black','白|white','紺|navy','グレー|gray','茶|brown','赤|red','オレンジ|orange','青|blue','緑|green','ベージュ|beige','ピンク|pink','金|blonde','銀|silver'],
   pattern: ['無地|solid color','ストライプ|striped','チェック|checked','花柄|floral'],
   uniform: ['ブレザー|blazer school uniform','セーラー服|sailor-style school uniform','学ラン|stand-collar school uniform','夏の半袖制服|short-sleeve summer school uniform'],
   ratio: ['縦 9:16|9:16','縦 2:3|2:3','横 3:2|3:2','正方形 1:1|1:1','横長 16:9|16:9'],
@@ -94,20 +95,24 @@ const choiceGroups = {
     ['ファンタジー・SF',['中世ヨーロッパ風の街|medieval European fantasy town','お城の広間|grand castle hall','魔法の森|enchanted forest','宇宙船の内部|spaceship interior','近未来都市|futuristic cityscape','サイバーパンクの路地|cyberpunk alley with neon signs','廃墟|abandoned ruins','雲の上|above the clouds']],
   ],
 };
+// 衣装・アイテムの状態
+choiceGroups.wear = [
+  ['新品・きれい',['おろしたての新品|brand-new and crisp, fresh out of the box','新品に近い|like new','デッドストック（未使用の古い品）|unworn deadstock vintage piece in pristine condition']],
+  ['ビンテージ',['上質なビンテージ|well-kept vintage piece with a rich patina of age','こなれた古着|thrifted secondhand look, softened and nicely broken-in','年代物（しっかり使い込んだ味）|antique, heavily aged piece with deep patina and visible history']],
+  ['洗いざらし・ダメージ',['洗い込んだ|well washed','くたくたの洗いざらし|washed countless times, limp and threadbare-soft, with a faded, uneven tone','毛玉・ヨレ|pilled and stretched out of shape','折りじわ|natural creases','色あせ|fading','ほつれ|fraying','すり切れ・穴あき|worn through, with ragged edges and small holes','おしゃれなダメージ加工|deliberate designer distressing with stylish rips and abrasions']],
+];
 // 用途「キャラクター設定シート」で選べる背景（この3つのみ。先頭が初期値）
 choices.sheetScene = [
   '白いホリゾントのスタジオ|white cyclorama photo studio with a seamless curved backdrop',
   '年季の入った何もない地下倉庫の一角|a corner of an old, weathered, completely empty underground warehouse',
   '背景なし（人物のみ）|no background, isolated figures only',
 ];
-// 用途「キャラクター設定シート」専用：360°ターンアラウンド動画の設定（3:4・音なしは固定。長さはMidjourneyだけ9秒、ほかは10秒）
+// 用途「キャラクター設定シート」専用：360°ターンアラウンド動画の設定（10秒・3:4・音なしは固定）
 // sizes と mute（音声オフの設定があるか）は、Higgsfieldのモデル一覧で2026-12-29に確認した値
-// Midjourneyは公式ドキュメントで同日確認：開始フレームの画像が必須、1本5秒＋延長1回4秒、SD 480p／HD 720p、使える指定は --motion --raw --loop --end --bs だけ
 const turnModels = {
   happy_wan:{label:'Happy Wan',sizes:['480p','720p'],mute:true},
   seedance_2_0_mini:{label:'Seedance 2.0 Mini',sizes:['480p','720p'],mute:true},
   muse_video_2_0:{label:'Muse Video 2.0',sizes:['720p'],mute:false},
-  midjourney:{label:'Midjourney',sizes:['480p','720p'],startFrame:true},
 };
 const turnSizes = ['480p','720p'];
 for (const [key,groups] of Object.entries(choiceGroups)) choices[key] = groups.flatMap(([,items]) => items);
@@ -422,3 +427,68 @@ const partList = (category,part) => (wardrobeParts[category]?.[part] || []).flat
 // Midjourneyのモデル（--v / --niji）
 choices.midVersion = ['V9（最新・既定）|--v 9','V8.2|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 8（アニメ・イラスト向けの最新）|--niji 8','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
 const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';
+// カオスな体形（イラストのみ）：わざと崩した比率と、それをおしゃれに見せる仕上げ方。3つめは日本語プロンプト用の説明
+choiceGroups.chaosBody = [
+  ['脚・腕',[
+    'ガニ股×極細脚|bow-legged stance with knees pointing outward, extremely thin noodle-like legs, a narrow tube-shaped torso and comically oversized shoes|膝が外に開いたガニ股で、麺のように極端に細い脚。胴は細長い筒形で、靴だけが不釣り合いに大きい',
+    '竹馬みたいな超ロング脚|absurdly long stilt-like legs taking up most of the height, with a tiny torso on top|身長の大半を占める竹馬のように長い脚と、その上に乗った小さな胴',
+    'ゴムホース手足|boneless rubber-hose arms and legs that bend in smooth curves without elbows or knees|関節がなく、ゴムホースのようになめらかに曲がる手足',
+    '床に届きそうな長い腕|overlong dangling arms with hands nearly touching the floor|手が床に届きそうなほど長く垂れた腕',
+    '内股×大きな足|knock-kneed pigeon-toed stance with skinny legs and huge feet|膝がくっつく内股で、細い脚に大きすぎる足',
+    '細い体に巨大な手|spindly body with gigantic expressive hands|ひょろりと細い体に、表情豊かな巨大な手']],
+  ['胴体・頭',[
+    '逆三角マッチョ×極細脚|enormous inverted-triangle torso and shoulders balanced on tiny toothpick legs|巨大な逆三角形の上半身を、つまようじのような細い脚で支える体形',
+    '風船ボディ×細い手足|balloon-round body with stick-thin arms and legs|風船のように丸い胴体に、棒のように細い手足',
+    '洋なし体形|exaggerated pear-shaped body, narrow sloping shoulders flowing into a very wide base|細いなで肩から大きく広がる下半身へ流れる、誇張した洋なし形の体',
+    'ひょろ長い首×なで肩|very long, slender swan-like neck and steeply sloping shoulders|白鳥のように細長い首と、急な傾斜のなで肩',
+    '豆つぶ頭×大きな体|tiny pea-sized head on a massive, towering body|豆粒のように小さい頭と、そびえるほど大きな体',
+    '大頭×針金ボディ|oversized head on a wire-thin body|針金のように細い体に、大きすぎる頭']],
+  ['全体のかたち',[
+    'くねくねS字|whole body flowing in an exaggerated, wobbly S-curve|全身が大げさなS字にくねった体形',
+    'カクカク幾何学|body built from sharp mismatched triangles, rectangles and circles|大きさのそろわない三角・四角・丸を組み合わせた、角ばった体',
+    '左右ちぐはぐ|deliberately mismatched asymmetrical proportions, one shoulder high, limbs of different thickness|片方の肩が高く、手足の太さも左右で違う、わざとちぐはぐにした体形',
+    'おまかせカオス|wildly unconventional, unpredictable body proportions with a memorable silhouette|常識外れで予測できない比率の、一度見たら忘れないシルエット']],
+];
+for (const key of ['wear','chaosBody']) choices[key] = choiceGroups[key].flatMap(([,items]) => items);
+choices.chaosLevel = ['ほどよく|gently exaggerated','しっかり|strongly exaggerated','振り切る|pushed to an absurd extreme'];
+choices.chaosTouch = [
+  'レトロな海外カートゥーン|1930s newspaper comic-strip charm, springy ink lines and a limited vintage palette',
+  'モード誌のファッション画|high-fashion editorial illustration, elegant elongated gesture and sparse, confident lines',
+  'フランスのコミック風|French bande dessinée flair, expressive pen line and sophisticated muted colors',
+  'ミッドセンチュリー風|mid-century modern graphic style, flat shapes and offbeat color harmony',
+  '脱力系のゆる線|loose, wobbly deadpan line with generous white space',
+  'インディーズ雑誌（ZINE）風|indie zine aesthetic, raw quirky drawing with bold spot colors',
+];
+// 顔パーツのうち同時に選べない組み合わせ（同じ行の中ではどれか1つ。書いていないものは重ねて選べる）
+const faceTraitExclusive = {
+  common: [['左側だけに特徴','右側だけに特徴','左右で少し異なる']],
+  '輪郭|face shape': [['卵型','丸顔','面長'],['卵型','丸顔','ベース型（エラ張り）','逆三角形']],
+  '額|forehead': [['広い','狭い']],
+  '頬骨|cheekbones': [['高い','目立たない']],
+  '顎|jawline': [['尖った','丸い','角ばった']],
+  '眉|eyebrows': [['太い','細い'],['平行眉','アーチ眉'],['平行眉','下がり眉','上がり眉']],
+  '目|eyes': [['大きい','細い'],['つり目','たれ目'],['細い','丸い','アーモンド形']],
+  'まぶた|eyelids': [['一重','奥二重','二重'],['蒙古襞あり','蒙古襞なし']],
+  '鼻|nose': [['高い','低い'],['鷲鼻','団子鼻'],['団子鼻','細い']],
+  '小鼻|nostrils': [['小さい','張っている']],
+  '口角|corners of the mouth': [['上がっている','下がっている']],
+  '唇|lips': [['厚い','薄い'],['薄い','上唇がふっくら'],['小さい口','大きい口']],
+  '耳|ears': [['大きい','小さい']],
+  lashes: [['自然','目立つ（濃い・マスカラ）','つけまつげ','少ない・薄い'],['長い','つけまつげ'],['長い','少ない・薄い']],
+};
+// 用途「キャラクター設定シート」で使わない項目。画面ではグレー表示にし、プロンプトにも入れない
+// （正面・側面・背面を同じ条件で並べるシートと、特定の視点・視線・背景の指定が矛盾するため）
+const sheetLocked = new Set(['framing','placement','subjectScale','negativeSpace','cameraDirection','cameraTilt','cameraAngle','cameraLens','blur','focus',
+  'gaze','gesture','scene','timeOfDay','weather','sceneSeason','sceneDensity','setting']);
+// 項目は使えるが、一部の選択肢だけ矛盾するもの
+const sheetMoods = ['曇り空の拡散光','蛍光灯','ソフトボックス','リングライト','ハイキー','順光'];
+const sheetBlocked = {
+  ratio: label => label.startsWith('縦'),
+  mood: label => !sheetMoods.some(name => label.startsWith(name)),
+  expression: label => ['きょとん','イィ～ダ！'].includes(label),
+  finishEffect: label => label === 'ローキー',
+  photoStyle: label => ['スナップ','ブロマイド','ドキュメンタリー風','シルエット','シュルレアリスム','コラージュ風','グリッチアート風'].includes(label),
+  artStyle: label => ['ブロマイド','シルエット','しかけ絵本風','アイソメトリック風','キュビズム風','シュルレアリスム','抽象表現主義','コラージュ風','グリッチアート風'].includes(label),
+};
+// 設定シートで、選んでいるスタイルが使えないときの標準スタイル
+const sheetStyle = {photoStyle:'スタジオ撮影の写真|clean, evenly lit studio photograph',artStyle:'すっきりしたキャラクターイラスト|clean character design illustration'};
