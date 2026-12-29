@@ -83,9 +83,14 @@
       </section>
       <section class="panel" id="turn-box" aria-labelledby="turn-title" hidden>
         <h2 id="turn-title">動画用プロンプト（360°ターンアラウンド）</h2>
-        <p class="hint">Higgsfieldの「動画」生成に貼り付けるプロンプト。</p>
+        <p class="hint" id="turn-use"></p>
         <p id="turn-spec"></p>
-        <label class="result">出力プレビュー<textarea id="turn-result" spellcheck="false" rows="9" readonly></textarea></label>
+        <div id="turn-start-box" hidden>
+          <label class="result">① 開始フレーム用（画像）<textarea id="turn-start" spellcheck="false" rows="7" readonly></textarea></label>
+          <div class="actions"><button id="turn-start-copy" type="button" class="primary">① 開始フレーム用をコピー</button></div>
+          <p id="turn-start-status" class="note" aria-live="polite"></p>
+        </div>
+        <label class="result"><span id="turn-label">出力プレビュー</span><textarea id="turn-result" spellcheck="false" rows="9" readonly></textarea></label>
         <small id="turn-note" class="hint"></small>
         <div class="actions"><button id="turn-copy" type="button" class="primary">動画用プロンプトをコピー</button></div>
         <p id="turn-status" class="note" aria-live="polite"></p>
