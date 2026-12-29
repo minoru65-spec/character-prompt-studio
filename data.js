@@ -420,5 +420,5 @@ choices.swimPattern = ['無地|solid color','ボーダー|horizontal stripes','�
 const styleList = category => (wardrobeStyles[category] || []).flatMap(([,items]) => items);
 const partList = (category,part) => (wardrobeParts[category]?.[part] || []).flatMap(([,items]) => items);
 // Midjourneyのモデル（--v / --niji）
-choices.midVersion = ['V8.2（最新・既定）|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
+choices.midVersion = ['V9（最新・既定）|--v 9','V8.2|--v 8.2','V8.1|--v 8.1','V7|--v 7','V6.1|--v 6.1','niji 8（アニメ・イラスト向けの最新）|--niji 8','niji 7（アニメ・イラスト向け）|--niji 7','niji 6（アニメ・イラスト向け）|--niji 6'];
 const schoolBag = '紺のスクールバッグかリュック（チャーム付き）|navy school bag or backpack with a small hanging charm';
