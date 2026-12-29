@@ -66,8 +66,10 @@
       <details class="panel"><summary>構図・質感・仕上げ</summary><div id="finish" class="grid"></div></details>
       <details class="panel"><summary>避けたい表現</summary><div id="negative" class="checks"></div><div id="negative-text"></div></details>
     </form>
-    <aside class="panel output">
-      <h2>プロンプト</h2>
+    <aside class="output">
+      <section class="panel" aria-labelledby="result-title">
+      <h2 id="result-title">プロンプト</h2>
+      <p id="result-use" class="hint" hidden>「画像」生成に貼り付けるプロンプト。</p>
       <div id="format" class="grid"></div>
       <label class="result">出力プレビュー（編集可）<textarea id="result" spellcheck="false" rows="15"></textarea></label>
       <small class="hint">※プレビューを直接書き換えると、その後に各欄で変えた設定はプレビューに反映されなくなります。反映するには「設定から再生成」を押してください（書き換えた部分は消えるので、必要ならコピーして控えておいてください）。</small>
@@ -77,13 +79,18 @@
         <button id="copy" type="button" class="primary">コピー</button>
         <button id="regenerate" type="button">設定から再生成</button>
       </div>
-      <div class="turn" id="turn-box" hidden>
-        <h3>360°ターンアラウンド動画（Higgsfield用）</h3>
+      <p id="copy-status" class="note" aria-live="polite"></p>
+      </section>
+      <section class="panel" id="turn-box" aria-labelledby="turn-title" hidden>
+        <h2 id="turn-title">動画用プロンプト（360°ターンアラウンド）</h2>
+        <p class="hint">Higgsfieldの「動画」生成に貼り付けるプロンプト。</p>
         <p id="turn-spec"></p>
-        <label class="result">動画用プロンプト<textarea id="turn-result" spellcheck="false" rows="9" readonly></textarea></label>
+        <label class="result">出力プレビュー<textarea id="turn-result" spellcheck="false" rows="9" readonly></textarea></label>
         <small id="turn-note" class="hint"></small>
         <div class="actions"><button id="turn-copy" type="button" class="primary">動画用プロンプトをコピー</button></div>
-      </div>
+        <p id="turn-status" class="note" aria-live="polite"></p>
+      </section>
+      <section class="panel">
       <div class="save" id="save-box">
         <h3>履歴に保存</h3>
         <label>タイトル（任意）<input id="history-title" maxlength="80" placeholder="例：夕方の逆光ポートレート"></label>
@@ -98,6 +105,7 @@
         <div class="actions"><button id="polish" type="button" class="primary">Claudeで仕上げる</button><button id="polish-stop" type="button" hidden>止める</button></div>
       </div>
       <p id="status" aria-live="polite"></p>
+      </section>
     </aside>
   </div>
 </main>

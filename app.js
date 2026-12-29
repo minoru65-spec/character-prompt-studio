@@ -799,6 +799,8 @@ function update() {
 function showTurnaround() {
   const on = turnOn(state);
   $('turn-box').hidden = !on;
+  $('result-title').textContent = on ? '画像用プロンプト（キャラクター設定シート）' : 'プロンプト';
+  $('result-use').hidden = !on;
   if (!on) return;
   const {label,mute} = turnModels[turnModelOf(state)];
   $('turn-spec').textContent = `${label} ／ ${turnSizeOf(state).toUpperCase()} ／ 10秒 ／ 3:4 ／ 音なし`;
@@ -832,26 +834,26 @@ for (const [button,key] of [['add-item','items']]) {
 $('result').oninput = () => {
   isEdited = true;
   showWarnings(build(state).warnings);
-  $('status').textContent = '編集中のプレビューを保持しています。設定を反映するには再生成してください。';
+  $('copy-status').textContent = '編集中のプレビューを保持しています。設定を反映するには再生成してください。';
 };
 $('regenerate').onclick = () => {
   isEdited = false;
-  $('status').textContent = '設定から再生成しました。';
+  $('copy-status').textContent = '設定から再生成しました。';
   update();
 };
-async function copyField(id,label) {
+async function copyField(id,label,statusId) {
   try { await navigator.clipboard.writeText($(id).value); }
   catch {
     $(id).select();
     if (!document.execCommand('copy')) {
-      $('status').textContent = '選択したプロンプトを Ctrl / ⌘ + C でコピーしてください。';
+      $(statusId).textContent = '選択したプロンプトを Ctrl / ⌘ + C でコピーしてください。';
       return;
     }
   }
-  $('status').textContent = `${label}をコピーしました。`;
+  $(statusId).textContent = `${label}をコピーしました。`;
 }
-$('copy').onclick = () => copyField('result','プロンプト');
-$('turn-copy').onclick = () => copyField('turn-result','360°ターンアラウンドのプロンプト');
+$('copy').onclick = () => copyField('result',turnOn(state) ? '画像用プロンプト' : 'プロンプト','copy-status');
+$('turn-copy').onclick = () => copyField('turn-result','動画用プロンプト','turn-status');
 
 // ---------- 設定ガチャ ----------
 // 人物・衣装・背景などをランダムに決めてプロンプトを出す。出力まわりの設定（描画タイプ・デフォルメ度・用途・カラー表現・
