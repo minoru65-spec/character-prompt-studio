@@ -249,6 +249,11 @@ const colorfulTones = choices.colorTone.slice(0,5);
 // 画像の用途プリセット。色（color）とタッチ（説明文）は用途に合わせて自動でプロンプトへ入る。
 // lineArt: 線画向け（実写では警告）／mono: 白黒向け（カラー指定で警告）
 const usagePresets = [
+  // 同じ証明写真を6枚並べたL判シート。10:7 はL判（127×89mm）の比率
+  {key:'idphoto',group:'基本',label:'証明写真',name:'ID photo print sheet',ratio:'10:7',color:'フルカラー',
+    ja:'証明写真の1枚シート（L判・横長 127mm×89mm）を、真上から見た平面で画面いっぱいに描く。まったく同じ証明写真を横3列×縦2段の計6枚、同じ大きさ（1枚は縦40mm×横30mmの縦長）で等間隔に並べる。どの写真も人物は真正面を向いてカメラをまっすぐ見つめ、顔を中央に置き、頭の上に少し余白を残す。照明は正面からの均一な光で、顔にも背景にも影を出さない。写真の台紙は白地に水色の細かい方眼。',
+    en:'A single ID photo print sheet (Japanese L size, landscape, 127 mm x 89 mm), seen flat from directly above and filling the whole image. The exact same ID photo is repeated six times in a neat grid of 3 columns and 2 rows, all equal in size (each a portrait rectangle 40 mm high and 30 mm wide) with even gaps. In every photo the person faces straight forward and looks directly into the camera, head centered with a little space above it, under flat, even frontal lighting with no shadows on the face or background. The backing sheet is white with a fine light-blue graph-paper grid.',
+    avoid:{idDrift:['6枚の顔・髪型・服装の違い','all six photos are identical copies of one photo'],idBackdrop:['写真の背景のグラデーション・影・模様','perfectly flat, single-color photo backdrop']}},
   {key:'picturebook',group:'アート',label:'絵本の挿絵',name:'picture book illustration',ratio:'3:2',color:'パステル',
     ja:'絵本の挿絵。温かみのある手描きのタッチとやさしい色で、物語の一場面として読める構図。',
     en:'Picture book illustration, warm hand-drawn touch and gentle colors, composed as a readable scene from a story.'},
@@ -492,3 +497,33 @@ const sheetBlocked = {
 };
 // 設定シートで、選んでいるスタイルが使えないときの標準スタイル
 const sheetStyle = {photoStyle:'スタジオ撮影の写真|clean, evenly lit studio photograph',artStyle:'すっきりしたキャラクターイラスト|clean character design illustration'};
+// 用途「証明写真」の写真の背景（先頭が初期値）
+choices.idScene = [
+  '青1色|flat solid blue backdrop, one uniform color|青1色（グラデーション・影・模様なし）',
+  '水色1色|flat solid light-blue backdrop, one uniform color|水色1色（グラデーション・影・模様なし）',
+  '白1色|flat solid white backdrop, one uniform color|白1色（グラデーション・影・模様なし）',
+  'グレー1色|flat solid light-gray backdrop, one uniform color|グレー1色（グラデーション・影・模様なし）',
+];
+// 用途「証明写真」で使わない項目（肩から下・背景・カメラ・光・演出など）
+const idLocked = new Set(['colorTone','height','photoBody','artBody','chaosBody','chaosLevel','chaosTouch','wardrobeBottom','schoolBag',
+  'placement','subjectScale','negativeSpace','cameraDirection','cameraTilt','cameraAngle','cameraLens','blur','focus','mood','finishEffect','finishStrength','inkOne','inkTwo',
+  'scene','timeOfDay','weather','sceneSeason','sceneDensity','setting','gaze','gesture','grime','expressionNote','ratio']);
+const idBlocked = {
+  framing: label => !['胸上','肩上'].includes(label),
+  expression: label => !['控えめな微笑み','優しいほほえみ','無表情','真剣','穏やか','クール・すまし顔'].includes(label),
+  wardrobe: label => label === '水着',
+  photoStyle: sheetBlocked.photoStyle,
+  artStyle: sheetBlocked.artStyle,
+};
+const idStandard = {
+  framing:choices.framing.find(item => item.startsWith('肩上|')),
+  expression:'素の表情|natural, unposed neutral expression with the mouth closed|作らない素の表情で、口は自然に閉じる',
+  makeup:choices.makeup[0],
+  photoStyle:'証明写真|plain, evenly lit photorealistic identification photograph|実写の証明写真',
+  artStyle:sheetStyle.artStyle,
+};
+// 用途ごとの決まり。locked：使わない項目／blocked：使わない選択肢／standard：指定なしのときに入る内容／scene：専用の背景欄／slots：使わないアイテム
+const purposeRules = {
+  sheet:{label:'キャラクター設定シート',locked:sheetLocked,blocked:sheetBlocked,standard:sheetStyle,standardLabel:'シート標準',scene:'sheetScene',slots:[]},
+  idphoto:{label:'証明写真',locked:idLocked,blocked:idBlocked,standard:idStandard,standardLabel:'証明写真の標準',scene:'idScene',slots:['ボトムス','靴','バッグ','帽子']},
+};
